@@ -45,7 +45,7 @@ build.ps1 ── 管理 ──> .tool/（SDK、NuGet 缓存）
 | 扫描规则（递归、黑名单、子模块、worktree） | `src/RepoRadar.Core/Scanning/RepoDiscovery.cs`、`GlobSet.cs` |
 | "未提交"/"未推送"的判断 | `src/RepoRadar.Core/Scanning/RepoInspector.cs`、`Model/RepoModels.cs` |
 | 调用 git 的方式（环境变量、超时） | `src/RepoRadar.Core/Git/GitRunner.cs`、`GitInstall.cs` |
-| 界面文字 / 翻译 | ui 模块的本地化文件 |
+| 界面文字 / 翻译 | `src/RepoRadar/Localization/Strings.cs`（每个键同时给出 zh-CN 与 en-US） |
 | 构建、发布参数 | `build.ps1` |
 
 ## 领域术语

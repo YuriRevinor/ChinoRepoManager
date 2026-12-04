@@ -1,0 +1,749 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.IO;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using RepoRadar.Core;
+using RepoRadar.Core.Config;
+using RepoRadar.Core.Git;
+using RepoRadar.Core.Model;
+using RepoRadar.Core.Scanning;
+using RepoRadar.Localization;
+using RepoRadar.Services;
+using Wpf.Ui.Controls;
+
+namespace RepoRadar.ViewModels;
+
+public sealed partial class MainViewModel : ObservableObject
+{
+    private readonly Dispatcher _ui = Application.Current.Dispatcher;
+    private readonly DispatcherTimer _remoteTimer = new();
+    private Dictionary<string, RepoItem> _items = new(StringComparer.OrdinalIgnoreCase);
+    private List<RepoItem> _top = [];
+    private Dictionary<string, Brush> _tagBrushes = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, List<string>> _rootTags = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, TagGroup> _groups = new(StringComparer.OrdinalIgnoreCase);
+    private CancellationTokenSource? _cts;
+    private GitRunner? _git;
+    private DateTime? _lastRefresh;
+    private TimeSpan? _lastElapsed;
+    private bool _loading = true;
+    private bool _rebuilding;
+
+    public MainViewModel()
+    {
+        var (config, error) = JsonStore.LoadConfig();
+        Config = config;
+        if (error is not null) ShowBanner(InfoBarSeverity.Error, Loc.F("ConfigBroken", error));
+        EnsureTagDefinitions();
+        _onlyIssues = Config.Ui.OnlyIssues;
+        _groupByTag = Config.Ui.GroupByTag;
+        Loc.Instance.LanguageChanged += (_, _) => OnLanguageChanged();
+        _remoteTimer.Tick += async (_, _) =>
+        {
+            if (!IsBusy) await CheckRemoteAsync();
+        };
+    }
+
+    public AppConfig Config { get; }
+    public string? GitExtensionsExe { get; private set; }
+    public string? GitDisplayPath => _git?.Install.DisplayPath;
+
+    public ObservableCollection<NavEntry> Nav { get; } = [];
+
+    [ObservableProperty] private ObservableCollection<ListRow> _rows = [];
+    [ObservableProperty] private NavEntry? _selectedNav;
+    [ObservableProperty] private ListRow? _selectedRow;
+    [ObservableProperty] private RepoItem? _selectedItem;
+    [ObservableProperty] private RepoDetailViewModel? _detail;
+    [ObservableProperty] private string _searchText = "";
+    [ObservableProperty] private bool _onlyIssues;
+    [ObservableProperty] private bool _groupByTag;
+    [ObservableProperty] private bool _isBusy;
+    [ObservableProperty] private bool _progressIndeterminate;
+    [ObservableProperty] private double _progress;
+    [ObservableProperty] private string _progressText = "";
+    [ObservableProperty] private string _summaryText = "";
+    [ObservableProperty] private bool _bannerOpen;
+    [ObservableProperty] private string _bannerTitle = "";
+    [ObservableProperty] private string _bannerMessage = "";
+    [ObservableProperty] private InfoBarSeverity _bannerSeverity;
+    [ObservableProperty] private bool _isEmpty = true;
+    [ObservableProperty] private bool _hasNoRoots;
+
+    public bool IsIdle => !IsBusy;
+
+    partial void OnIsBusyChanged(bool value) => OnPropertyChanged(nameof(IsIdle));
+    partial void OnSelectedNavChanged(NavEntry? value) { if (!_loading) RebuildRows(); }
+    partial void OnSearchTextChanged(string value) => RebuildRows();
+
+    partial void OnOnlyIssuesChanged(bool value)
+    {
+        Config.Ui.OnlyIssues = value;
+        RebuildRows();
+    }
+
+    partial void OnGroupByTagChanged(bool value)
+    {
+        Config.Ui.GroupByTag = value;
+        RebuildRows();
+    }
+
+    partial void OnSelectedRowChanged(ListRow? value)
+    {
+        if (_rebuilding) return;
+        if (value is RepoRow r) SelectedItem = r.Item;
+    }
+
+    partial void OnSelectedItemChanged(RepoItem? value) => RefreshDetail();
+
+    // ================================================================ start-up
+
+    /// <summary>Shows the cached result at once, then refreshes if the user wants that.</summary>
+    public void Start()
+    {
+        CreateGit();
+        GitExtensionsExe = ExternalTools.LocateGitExtensions(Config.GitExtensionsPath);
+        LoadCache();
+        BuildNav();
+        _loading = false;
+        RebuildRows();
+        UpdateRemoteTimer();
+        if (Config.RefreshOnStartup && Config.Roots.Count > 0 && _git is not null)
+            _ = RefreshAsync();
+    }
+
+    private void CreateGit()
+    {
+        var install = GitInstall.Locate(Config.GitPath);
+        _git = install is null ? null : new GitRunner(install);
+        if (_git is null) ShowBanner(InfoBarSeverity.Error, Loc.Get("GitNotFound"));
+    }
+
+    private void LoadCache()
+    {
+        try
+        {
+            var cache = JsonStore.Load<ScanCache>(JsonStore.CachePath);
+            if (cache is null) return;
+            Reconcile(cache.Repos);
+            var statuses = new Dictionary<string, RepoStatus>(cache.Statuses, StringComparer.OrdinalIgnoreCase);
+            foreach (var item in _items.Values)
+                item.SetStatus(statuses.GetValueOrDefault(item.Path));
+            _lastRefresh = cache.SavedAt;
+            RecomputeAll();
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or NotSupportedException)
+        {
+            // A stale or broken cache only costs one refresh.
+        }
+    }
+
+    private void SaveCache()
+    {
+        try
+        {
+            JsonStore.Save(JsonStore.CachePath, new ScanCache
+            {
+                SavedAt = _lastRefresh ?? DateTime.Now,
+                Repos = _items.Values.Select(i => i.Entry).ToList(),
+                Statuses = _items.Values.Where(i => i.Status is not null)
+                    .ToDictionary(i => i.Path, i => i.Status!, StringComparer.OrdinalIgnoreCase),
+            });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ShowBanner(InfoBarSeverity.Warning, Loc.F("CacheSaveFailed", ex.Message));
+        }
+    }
+
+    public void SaveConfig()
+    {
+        try
+        {
+            JsonStore.SaveConfig(Config);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ShowBanner(InfoBarSeverity.Error, Loc.F("ConfigSaveFailed", ex.Message));
+        }
+    }
+
+    // ================================================================ tags
+
+    public Brush TagBrush(string name) =>
+        _tagBrushes.TryGetValue(name, out var b) ? b : Palette.Neutral;
+
+    public IReadOnlyList<string> RootTags(string rootPath) =>
+        _rootTags.TryGetValue(rootPath, out var t) ? t : [];
+
+    /// <summary>Every tag used anywhere gets a definition (colour); then the lookup tables are rebuilt.</summary>
+    public void EnsureTagDefinitions()
+    {
+        var known = new HashSet<string>(Config.Tags.Select(t => t.Name), StringComparer.OrdinalIgnoreCase);
+        var used = Config.Repos.Values.SelectMany(r => r.Tags).Concat(Config.Roots.SelectMany(r => r.Tags));
+        foreach (var name in used)
+        {
+            if (string.IsNullOrWhiteSpace(name) || !known.Add(name)) continue;
+            Config.Tags.Add(new TagDefinition { Name = name, Color = NextTagColor() });
+        }
+        _tagBrushes = Config.Tags.GroupBy(t => t.Name, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => Palette.Make(g.First().Color), StringComparer.OrdinalIgnoreCase);
+        _rootTags = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var root in Config.Roots)
+        {
+            string key;
+            try { key = PathUtil.Normalize(Environment.ExpandEnvironmentVariables(root.Path)); }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException) { continue; }
+            if (!_rootTags.TryGetValue(key, out var list)) _rootTags[key] = list = [];
+            list.AddRange(root.Tags.Where(t => !string.IsNullOrWhiteSpace(t) && !list.Contains(t)));
+        }
+    }
+
+    public string NextTagColor() => Palette.TagColors[Config.Tags.Count % Palette.TagColors.Length];
+
+    public IEnumerable<string> AllTagNames => Config.Tags.Select(t => t.Name);
+
+    /// <summary>Tags or push settings of one repository changed in the detail panel.</summary>
+    public async Task OnRepoSettingsChangedAsync(RepoItem item, bool reinspect)
+    {
+        EnsureTagDefinitions();
+        SaveConfig();
+        if (reinspect)
+        {
+            await RefreshOneAsync(item);
+        }
+        else
+        {
+            RecomputeAll();
+            BuildNav();
+            RebuildRows();
+        }
+    }
+
+    // ================================================================ discovery and inspection
+
+    private CancellationTokenSource Begin()
+    {
+        _cts = new CancellationTokenSource();
+        IsBusy = true;
+        Progress = 0;
+        return _cts;
+    }
+
+    private void End()
+    {
+        IsBusy = false;
+        ProgressIndeterminate = false;
+        _cts?.Dispose();
+        _cts = null;
+        UpdateSummary();
+    }
+
+    [RelayCommand]
+    private Task Refresh() => RefreshAsync();
+
+    public async Task RefreshAsync()
+    {
+        if (IsBusy) return;
+        if (_git is null) CreateGit();
+        if (_git is null) return;
+
+        var cts = Begin();
+        var sw = Stopwatch.StartNew();
+        try
+        {
+            ProgressIndeterminate = true;
+            ProgressText = Loc.Get("Discovering");
+            var result = await new RepoDiscovery(_git).DiscoverAsync(Config, cts.Token);
+            Reconcile(result.Repos);
+            if (result.Problems.Count > 0)
+                ShowBanner(InfoBarSeverity.Warning, string.Join("\n", result.Problems.Select(LocalizeProblem)));
+            else if (BannerSeverity == InfoBarSeverity.Warning)
+                BannerOpen = false;
+            BuildNav();
+            RebuildRows();
+
+            ProgressIndeterminate = false;
+            await InspectAsync(_items.Values.ToList(), cts.Token);
+            _lastRefresh = DateTime.Now;
+            _lastElapsed = sw.Elapsed;
+            SaveCache();
+        }
+        catch (OperationCanceledException)
+        {
+            ProgressText = Loc.Get("Cancelled");
+        }
+        finally
+        {
+            End();
+        }
+    }
+
+    private static string LocalizeProblem(string problem) =>
+        problem.StartsWith("Folder not found: ", StringComparison.Ordinal)
+            ? Loc.F("RootMissing", problem[18..])
+            : problem;
+
+    private async Task InspectAsync(List<RepoItem> items, CancellationToken ct)
+    {
+        var inspector = new RepoInspector(_git!);
+        // Options are read on the UI thread; the workers never touch Config.
+        var jobs = items.Select(i => (Item: i, Options: InspectOptions.For(Config, i.Entry), Previous: i.Status)).ToList();
+        var total = jobs.Count;
+        var done = 0;
+        ProgressText = Loc.F("Inspecting", 0, total);
+
+        await Parallel.ForEachAsync(jobs,
+            new ParallelOptions { MaxDegreeOfParallelism = Config.EffectiveParallelism, CancellationToken = ct },
+            async (job, token) =>
+            {
+                var status = await inspector.InspectAsync(job.Item.Entry, job.Options, job.Previous, token).ConfigureAwait(false);
+                var n = Interlocked.Increment(ref done);
+                _ = _ui.InvokeAsync(() =>
+                {
+                    job.Item.SetStatus(status);
+                    Progress = n * 100.0 / Math.Max(1, total);
+                    ProgressText = Loc.F("Inspecting", n, total);
+                });
+            });
+        AfterStatusChange();
+    }
+
+    [RelayCommand]
+    private Task CheckRemote() => CheckRemoteAsync();
+
+    /// <summary>Read-only git ls-remote for every repository that has push targets.</summary>
+    public async Task CheckRemoteAsync()
+    {
+        if (IsBusy || _git is null) return;
+        var targets = _items.Values
+            .Where(i => i.Status is { PushChecked: true, Error: null } s && s.Branches.Any(b => b.TargetRemote is not null))
+            .ToList();
+        if (targets.Count == 0) return;
+
+        var cts = Begin();
+        try
+        {
+            var inspector = new RepoInspector(_git);
+            var timeout = TimeSpan.FromSeconds(Config.RemoteTimeoutSeconds);
+            var jobs = targets.Select(i => (Item: i, Status: Clone(i.Status!))).ToList();
+            var done = 0;
+            ProgressText = Loc.F("CheckingRemote", 0, jobs.Count);
+            await Parallel.ForEachAsync(jobs,
+                new ParallelOptions { MaxDegreeOfParallelism = Config.EffectiveParallelism, CancellationToken = cts.Token },
+                async (job, token) =>
+                {
+                    await inspector.CheckRemoteAsync(job.Item.Entry, job.Status, timeout, token).ConfigureAwait(false);
+                    var n = Interlocked.Increment(ref done);
+                    _ = _ui.InvokeAsync(() =>
+                    {
+                        job.Item.SetStatus(job.Status);
+                        Progress = n * 100.0 / jobs.Count;
+                        ProgressText = Loc.F("CheckingRemote", n, jobs.Count);
+                    });
+                });
+            AfterStatusChange();
+            SaveCache();
+        }
+        catch (OperationCanceledException)
+        {
+            ProgressText = Loc.Get("Cancelled");
+        }
+        finally
+        {
+            End();
+        }
+    }
+
+    private static RepoStatus Clone(RepoStatus s) =>
+        JsonSerializer.Deserialize<RepoStatus>(JsonSerializer.SerializeToUtf8Bytes(s, JsonStore.Options), JsonStore.Options)!;
+
+    [RelayCommand]
+    private void Stop() => _cts?.Cancel();
+
+    public void UpdateRemoteTimer()
+    {
+        _remoteTimer.Stop();
+        if (Config.RemoteCheckIntervalMinutes <= 0) return;
+        _remoteTimer.Interval = TimeSpan.FromMinutes(Config.RemoteCheckIntervalMinutes);
+        _remoteTimer.Start();
+    }
+
+    // ---------------------------------------------------------------- one repository
+
+    private async Task RunOnItemAsync(RepoItem? item, Func<RepoInspector, Task> work)
+    {
+        if (item is null || item.IsBusy || _git is null) return;
+        item.IsBusy = true;
+        try
+        {
+            await work(new RepoInspector(_git));
+            AfterStatusChange();
+            SaveCache();
+        }
+        catch (OperationCanceledException)
+        {
+            // nothing to show
+        }
+        finally
+        {
+            item.IsBusy = false;
+        }
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task RefreshOne(RepoItem? item) => RefreshOneAsync(item);
+
+    public Task RefreshOneAsync(RepoItem? item) => RunOnItemAsync(item, async inspector =>
+    {
+        var options = InspectOptions.For(Config, item!.Entry);
+        item.SetStatus(await inspector.InspectAsync(item.Entry, options, item.Status, CancellationToken.None));
+    });
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task CheckRemoteOne(RepoItem? item) => RunOnItemAsync(item, async inspector =>
+    {
+        if (item!.Status is null) return;
+        var status = Clone(item.Status);
+        await inspector.CheckRemoteAsync(item.Entry, status, TimeSpan.FromSeconds(Config.RemoteTimeoutSeconds), CancellationToken.None);
+        item.SetStatus(status);
+    });
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task Fetch(RepoItem? item) => RunOnItemAsync(item, async inspector =>
+    {
+        var r = await inspector.FetchAsync(item!.Entry, CancellationToken.None);
+        if (!r.Ok) ShowBanner(InfoBarSeverity.Error, Loc.F("FetchFailed", item.Name, r.ErrorText));
+        // Fresh remote-tracking refs make the old ls-remote result obsolete.
+        var options = InspectOptions.For(Config, item.Entry);
+        item.SetStatus(await inspector.InspectAsync(item.Entry, options, null, CancellationToken.None));
+    });
+
+    // ---------------------------------------------------------------- external tools
+
+    private void Report(string? error)
+    {
+        if (error is not null) ShowBanner(InfoBarSeverity.Error, error);
+    }
+
+    [RelayCommand]
+    private void Open(RepoItem? item)
+    {
+        item ??= SelectedItem;
+        if (item is not null) Report(ExternalTools.StartGitExtensions(GitExtensionsExe, GitExtCommand.Browse, item.Path));
+    }
+
+    [RelayCommand]
+    private void GitExtCommit(RepoItem? item)
+    {
+        if (item is not null) Report(ExternalTools.StartGitExtensions(GitExtensionsExe, GitExtCommand.Commit, item.Path));
+    }
+
+    [RelayCommand]
+    private void GitExtPush(RepoItem? item)
+    {
+        if (item is not null) Report(ExternalTools.StartGitExtensions(GitExtensionsExe, GitExtCommand.Push, item.Path));
+    }
+
+    [RelayCommand]
+    private void GitExtPull(RepoItem? item)
+    {
+        if (item is not null) Report(ExternalTools.StartGitExtensions(GitExtensionsExe, GitExtCommand.Pull, item.Path));
+    }
+
+    [RelayCommand]
+    private void OpenFolder(RepoItem? item)
+    {
+        if (item is not null) Report(ExternalTools.OpenFolder(item.Path));
+    }
+
+    [RelayCommand]
+    private void OpenTerminal(RepoItem? item)
+    {
+        if (item is not null) Report(ExternalTools.OpenTerminal(item.Path));
+    }
+
+    [RelayCommand]
+    private void CopyPath(RepoItem? item)
+    {
+        if (item is null) return;
+        try { Clipboard.SetText(item.Path); }
+        catch (System.Runtime.InteropServices.COMException) { /* clipboard busy */ }
+    }
+
+    // ================================================================ tree and list
+
+    private void Reconcile(List<RepoEntry> entries)
+    {
+        var next = new Dictionary<string, RepoItem>(StringComparer.OrdinalIgnoreCase);
+        var collapsed = new HashSet<string>(Config.Ui.Collapsed, StringComparer.OrdinalIgnoreCase);
+        var wasLoading = _loading;
+        _loading = true;
+        foreach (var e in entries)
+        {
+            if (next.ContainsKey(e.Path)) continue;
+            var item = _items.TryGetValue(e.Path, out var existing) ? existing : new RepoItem(this, e);
+            item.UpdateEntry(e);
+            item.Parent = null;
+            item.Children.Clear();
+            item.IsExpanded = !collapsed.Contains(e.Path);
+            next[e.Path] = item;
+        }
+        foreach (var item in next.Values)
+        {
+            if (item.Entry.ParentPath is { } p && next.TryGetValue(p, out var parent) && parent != item)
+            {
+                item.Parent = parent;
+                parent.Children.Add(item);
+            }
+        }
+        foreach (var item in next.Values)
+        {
+            item.Children.Sort((a, b) =>
+            {
+                var k = (a.Entry.Kind == RepoKind.Worktree).CompareTo(b.Entry.Kind == RepoKind.Worktree);
+                return k != 0 ? k : string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
+            });
+        }
+        _top = next.Values.Where(i => i.Parent is null)
+            .OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(i => i.Path, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        foreach (var t in _top) SetLevel(t, 0);
+        _items = next;
+        _loading = wasLoading;
+
+        if (SelectedItem is not null && !_items.ContainsKey(SelectedItem.Path)) SelectedItem = null;
+        RecomputeAll();
+
+        static void SetLevel(RepoItem item, int level)
+        {
+            item.Level = level;
+            foreach (var c in item.Children) SetLevel(c, level + 1);
+        }
+    }
+
+    private void RecomputeAll()
+    {
+        foreach (var item in _items.Values) item.Recompute();
+    }
+
+    private void AfterStatusChange()
+    {
+        RecomputeAll(); // parents show their children's issues
+        UpdateNavCounts();
+        RebuildRows();
+        RefreshDetail();
+        UpdateSummary();
+    }
+
+    public void OnItemExpandedChanged(RepoItem item)
+    {
+        if (_loading) return;
+        Config.Ui.Collapsed.RemoveAll(p => PathUtil.Same(p, item.Path));
+        if (!item.IsExpanded) Config.Ui.Collapsed.Add(item.Path);
+        RebuildRows();
+    }
+
+    [RelayCommand]
+    private void ToggleExpand(RepoItem? item)
+    {
+        if (item is not null) item.IsExpanded = !item.IsExpanded;
+    }
+
+    [RelayCommand]
+    private void ToggleGroup(TagGroup? group)
+    {
+        if (group is null) return;
+        group.IsExpanded = !group.IsExpanded;
+        Config.Ui.CollapsedGroups.RemoveAll(k => k == group.Key);
+        if (!group.IsExpanded) Config.Ui.CollapsedGroups.Add(group.Key);
+        RebuildRows();
+    }
+
+    private bool NavMatches(RepoItem tree, NavEntry? nav) => nav?.Kind switch
+    {
+        NavKind.Issues => tree.SubtreeHasIssue,
+        NavKind.Untagged => !tree.SubtreeTagNames.Any(),
+        NavKind.Tag => tree.SubtreeTagNames.Contains(nav.TagName!, StringComparer.OrdinalIgnoreCase),
+        _ => true,
+    };
+
+    /// <summary>Visible nodes of one tree, in display order.</summary>
+    private void AddVisible(RepoItem node, List<ListRow> rows, string search)
+    {
+        if (!SubtreeVisible(node, search)) return;
+        rows.Add(new RepoRow(node));
+        if (!node.IsExpanded) return;
+        foreach (var c in node.Children) AddVisible(c, rows, search);
+    }
+
+    private bool SubtreeVisible(RepoItem node, string search) =>
+        ((!OnlyIssues || node.HasIssue) && node.Matches(search)) || node.Children.Any(c => SubtreeVisible(c, search));
+
+    private TagGroup Group(string key, string? tagName, string title, Brush brush)
+    {
+        if (!_groups.TryGetValue(key, out var g) || g.Title != title || !ReferenceEquals(g.Brush, brush))
+        {
+            g = new TagGroup(key, tagName, title, brush) { IsExpanded = !Config.Ui.CollapsedGroups.Contains(key) };
+            _groups[key] = g;
+        }
+        return g;
+    }
+
+    public void RebuildRows()
+    {
+        if (_loading) return;
+        var search = SearchText.Trim();
+        var nav = SelectedNav;
+        var trees = _top.Where(t => NavMatches(t, nav) && SubtreeVisible(t, search)).ToList();
+        var rows = new List<ListRow>();
+
+        if (GroupByTag)
+        {
+            var groups = new List<(TagGroup Group, List<RepoItem> Trees)>();
+            var tagDefs = nav?.Kind == NavKind.Tag
+                ? Config.Tags.Where(t => string.Equals(t.Name, nav.TagName, StringComparison.OrdinalIgnoreCase))
+                : Config.Tags;
+            foreach (var def in tagDefs)
+            {
+                var members = trees.Where(t => t.SubtreeTagNames.Contains(def.Name, StringComparer.OrdinalIgnoreCase)).ToList();
+                if (members.Count > 0)
+                    groups.Add((Group("tag:" + def.Name, def.Name, def.Name, TagBrush(def.Name)), members));
+            }
+            if (nav?.Kind != NavKind.Tag)
+            {
+                var untagged = trees.Where(t => !t.SubtreeTagNames.Any()).ToList();
+                if (untagged.Count > 0)
+                    groups.Add((Group("untagged", null, Loc.Get("NavUntagged"), Palette.Neutral), untagged));
+            }
+            foreach (var (group, members) in groups)
+            {
+                rows.Add(new GroupHeaderRow(group, members.Count, members.Count(m => m.SubtreeHasIssue)));
+                if (!group.IsExpanded) continue;
+                foreach (var t in members) AddVisible(t, rows, search);
+            }
+        }
+        else
+        {
+            foreach (var t in trees) AddVisible(t, rows, search);
+        }
+
+        _rebuilding = true;
+        try
+        {
+            Rows = new ObservableCollection<ListRow>(rows);
+            SelectedRow = SelectedItem is null
+                ? null
+                : rows.OfType<RepoRow>().FirstOrDefault(r => r.Item == SelectedItem);
+        }
+        finally
+        {
+            _rebuilding = false;
+        }
+        IsEmpty = _items.Count == 0;
+        HasNoRoots = Config.Roots.Count == 0;
+        UpdateSummary();
+    }
+
+    // ================================================================ side bar
+
+    public void BuildNav()
+    {
+        var selectedKey = SelectedNav?.Key ?? NavKind.All.ToString();
+        var wasLoading = _loading;
+        _loading = true;
+        Nav.Clear();
+        Nav.Add(new NavEntry(NavKind.All));
+        Nav.Add(new NavEntry(NavKind.Issues));
+        Nav.Add(new NavEntry(NavKind.Untagged));
+        if (Config.Tags.Count > 0) Nav.Add(new NavEntry(NavKind.Header));
+        foreach (var t in Config.Tags) Nav.Add(new NavEntry(NavKind.Tag, t.Name) { Brush = TagBrush(t.Name) });
+        UpdateNavCounts();
+        SelectedNav = Nav.FirstOrDefault(n => n.Key == selectedKey) ?? Nav[0];
+        _loading = wasLoading;
+    }
+
+    private void UpdateNavCounts()
+    {
+        foreach (var n in Nav)
+        {
+            n.Title = n.Kind switch
+            {
+                NavKind.All => Loc.Get("NavAll"),
+                NavKind.Issues => Loc.Get("NavIssues"),
+                NavKind.Untagged => Loc.Get("NavUntagged"),
+                NavKind.Header => Loc.Get("NavTags"),
+                _ => n.TagName ?? "",
+            };
+            if (n.Kind == NavKind.Header) continue;
+            var trees = _top.Where(t => NavMatches(t, n)).ToList();
+            n.Count = trees.Count;
+            n.Issues = n.Kind == NavKind.Issues ? 0 : trees.Count(t => t.SubtreeHasIssue);
+        }
+    }
+
+    // ================================================================ detail, summary, banner
+
+    public void RefreshDetail() =>
+        Detail = SelectedItem is null ? null : new RepoDetailViewModel(this, SelectedItem);
+
+    private void UpdateSummary()
+    {
+        var all = _items.Values.ToList();
+        var text = Loc.F("Summary", all.Count,
+            all.Count(i => i.HasUncommitted), all.Count(i => i.HasUnpushed), all.Count(i => i.HasRemoteUpdates));
+        if (_lastRefresh is { } t)
+            text += "  ·  " + (_lastElapsed is { } e
+                ? Loc.F("LastRefreshElapsed", t, e.TotalSeconds)
+                : Loc.F("LastRefresh", t));
+        SummaryText = text;
+    }
+
+    public void ShowBanner(InfoBarSeverity severity, string message)
+    {
+        BannerSeverity = severity;
+        BannerTitle = Loc.Get(severity == InfoBarSeverity.Error ? "BannerError" : "BannerWarning");
+        BannerMessage = message;
+        BannerOpen = true;
+    }
+
+    private void OnLanguageChanged()
+    {
+        RecomputeAll();
+        _groups.Clear();
+        UpdateNavCounts();
+        RebuildRows();
+        RefreshDetail();
+        UpdateSummary();
+    }
+
+    // ================================================================ settings
+
+    /// <summary>Called after the settings window saved; rescans when the scan rules changed.</summary>
+    public void ApplySettings(bool rescan, bool gitChanged)
+    {
+        Loc.Instance.SetLanguage(Config.Language);
+        ThemeService.Apply(Config.Theme);
+        EnsureTagDefinitions();
+        if (gitChanged)
+        {
+            BannerOpen = false;
+            CreateGit();
+        }
+        GitExtensionsExe = ExternalTools.LocateGitExtensions(Config.GitExtensionsPath);
+        UpdateRemoteTimer();
+        _groups.Clear();
+        RecomputeAll();
+        BuildNav();
+        RebuildRows();
+        RefreshDetail();
+        SaveConfig();
+        if (rescan && _git is not null) _ = RefreshAsync();
+    }
+}

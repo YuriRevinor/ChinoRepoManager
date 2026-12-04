@@ -1,0 +1,233 @@
+using System.Windows;
+using System.Windows.Media;
+using CommunityToolkit.Mvvm.ComponentModel;
+using RepoRadar.Core;
+using RepoRadar.Core.Git;
+using RepoRadar.Core.Model;
+using RepoRadar.Localization;
+using Wpf.Ui.Controls;
+
+namespace RepoRadar.ViewModels;
+
+/// <summary>One discovered working tree: a node of the repository tree with everything the list shows.</summary>
+public sealed partial class RepoItem : ObservableObject
+{
+    public RepoItem(MainViewModel owner, RepoEntry entry)
+    {
+        Owner = owner;
+        Entry = entry;
+    }
+
+    public MainViewModel Owner { get; }
+    public RepoEntry Entry { get; private set; }
+    public RepoStatus? Status { get; private set; }
+
+    public RepoItem? Parent { get; set; }
+    public List<RepoItem> Children { get; } = [];
+    public int Level { get; set; }
+
+    [ObservableProperty]
+    private bool _isExpanded = true;
+
+    [ObservableProperty]
+    private bool _isBusy;
+
+    partial void OnIsExpandedChanged(bool value) => Owner.OnItemExpandedChanged(this);
+
+    // ------------------------------------------------------------ identity
+
+    public string Path => Entry.Path;
+    public bool HasChildren => Children.Count > 0;
+    public double IndentWidth => Level * 20;
+
+    /// <summary>Folder name; children inside their parent show the relative path (e.g. libs/core).</summary>
+    public string Name
+    {
+        get
+        {
+            if (Parent is not null && Entry.Kind != RepoKind.Worktree && PathUtil.IsUnder(Path, Parent.Path))
+                return PathUtil.RelativeGit(Parent.Path, Path);
+            return PathUtil.Name(Path);
+        }
+    }
+
+    public string? KindLabel => Entry.Kind switch
+    {
+        RepoKind.Submodule => Loc.Get("KindSubmodule"),
+        RepoKind.Worktree => Loc.Get("KindWorktree"),
+        RepoKind.Nested => Loc.Get("KindNested"),
+        _ => null,
+    };
+
+    public SymbolRegular KindIcon => Entry.Kind switch
+    {
+        RepoKind.Submodule => SymbolRegular.Cube24,
+        RepoKind.Worktree => SymbolRegular.BranchFork24,
+        RepoKind.Nested => SymbolRegular.FolderLink24,
+        _ => SymbolRegular.Folder24,
+    };
+
+    // ------------------------------------------------------------ derived state (rebuilt by Recompute)
+
+    public Severity Severity { get; private set; }
+    public Brush StatusBrush => Palette.For(Severity);
+    public bool HasUncommitted { get; private set; }
+    public bool HasUnpushed { get; private set; }
+    public bool HasRemoteUpdates { get; private set; }
+    public bool HasError { get; private set; }
+    public bool HasIssue => HasUncommitted || HasUnpushed || HasError;
+
+    public string BranchText { get; private set; } = "";
+    public string? OperationText { get; private set; }
+    public IReadOnlyList<Chip> ChangeChips { get; private set; } = [];
+    public IReadOnlyList<Chip> PushChips { get; private set; } = [];
+    public IReadOnlyList<TagChip> Tags { get; private set; } = [];
+    public IReadOnlySet<string> TagNames { get; private set; } = new HashSet<string>();
+    public string StatusTip { get; private set; } = "";
+
+    /// <summary>Issues further down the tree, shown on a collapsed parent.</summary>
+    public int DescendantIssueCount => Children.Sum(c => (c.HasIssue ? 1 : 0) + c.DescendantIssueCount);
+
+    public bool ShowChildIssues => !IsExpanded && DescendantIssueCount > 0;
+    public string ChildIssueText => Loc.F("ChildIssues", DescendantIssueCount);
+
+    public void UpdateEntry(RepoEntry entry) => Entry = entry;
+
+    public void SetStatus(RepoStatus? status)
+    {
+        Status = status;
+        Recompute();
+    }
+
+    public bool SubtreeHasIssue => HasIssue || Children.Any(c => c.SubtreeHasIssue);
+
+    /// <summary>Tags of this node and every node below it (a tree is grouped by all of them).</summary>
+    public IEnumerable<string> SubtreeTagNames => TagNames.Concat(Children.SelectMany(c => c.SubtreeTagNames));
+
+    public bool Matches(string search) =>
+        search.Length == 0 ||
+        Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+        Path.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+        BranchText.Contains(search, StringComparison.OrdinalIgnoreCase);
+
+    public void Recompute()
+    {
+        var cfg = Owner.Config;
+        var s = Status;
+        var settings = cfg.FindRepo(Path);
+
+        // tags: own + inherited from the scan root
+        var tags = new List<TagChip>();
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var t in settings?.Tags ?? [])
+            if (names.Add(t)) tags.Add(new TagChip(t, Owner.TagBrush(t), false));
+        foreach (var t in Owner.RootTags(Entry.RootPath))
+            if (names.Add(t)) tags.Add(new TagChip(t, Owner.TagBrush(t), true));
+        Tags = tags;
+        TagNames = names;
+
+        var change = new List<Chip>();
+        var push = new List<Chip>();
+        HasError = s?.Error is not null || s?.Conflicts > 0;
+        HasUncommitted = s?.HasUncommitted(cfg.CountUntracked, cfg.CountStash) == true;
+        HasUnpushed = s?.HasUnpushed == true;
+        HasRemoteUpdates = s?.RemoteHasUpdates == true;
+        OperationText = s is null || s.Operation == RepoOperation.None ? null : Loc.Get("Op" + s.Operation);
+
+        if (s is null)
+        {
+            BranchText = "—";
+            change.Add(new Chip(Loc.Get("NotScanned"), ChipKind.Neutral));
+        }
+        else
+        {
+            BranchText = s.Detached
+                ? $"HEAD@{(s.HeadOid is { Length: >= 7 } oid ? oid[..7] : "?")}"
+                : s.Branch ?? "—";
+            if (s.Unborn) BranchText += " " + Loc.Get("Unborn");
+
+            if (s.Error is not null)
+            {
+                change.Add(new Chip(Loc.Get("ChipError"), ChipKind.Danger, s.Error));
+            }
+            else
+            {
+                if (OperationText is not null) change.Add(new Chip(OperationText, ChipKind.Danger));
+                if (s.Conflicts > 0) change.Add(new Chip(Loc.F("ChipConflicts", s.Conflicts), ChipKind.Danger));
+                if (s.Staged > 0) change.Add(new Chip(Loc.F("ChipStaged", s.Staged), ChipKind.Warning));
+                if (s.Modified > 0) change.Add(new Chip(Loc.F("ChipModified", s.Modified), ChipKind.Warning));
+                if (s.Untracked > 0)
+                    change.Add(new Chip(Loc.F("ChipUntracked", s.Untracked), cfg.CountUntracked ? ChipKind.Warning : ChipKind.Neutral));
+                if (s.Stashes > 0)
+                    change.Add(new Chip(Loc.F("ChipStash", s.Stashes), cfg.CountStash ? ChipKind.Warning : ChipKind.Neutral));
+                if (change.Count == 0) change.Add(new Chip(Loc.Get("ChipClean"), ChipKind.Success));
+                BuildPushChips(s, settings?.SkipPushCheck == true, push);
+            }
+        }
+
+        ChangeChips = change;
+        PushChips = push;
+        Severity = s is null ? Severity.Unknown
+            : HasError ? Severity.Error
+            : HasUncommitted ? Severity.Uncommitted
+            : HasUnpushed ? Severity.Unpushed
+            : HasRemoteUpdates ? Severity.RemoteUpdates
+            : Severity.Clean;
+        StatusTip = Loc.Get("Sev" + Severity);
+
+        OnPropertyChanged(string.Empty);
+    }
+
+    private static void BuildPushChips(RepoStatus s, bool skipped, List<Chip> push)
+    {
+        if (skipped)
+        {
+            push.Add(new Chip(Loc.Get("ChipPushSkipped"), ChipKind.Neutral));
+            return;
+        }
+        if (!s.PushChecked) return;
+
+        if (s.DetachedOrphanCommits > 0)
+            push.Add(new Chip(Loc.F("ChipOrphan", s.DetachedOrphanCommits), ChipKind.Info, Loc.Get("TipOrphan")));
+
+        if (s.Remotes.Count == 0 && s.Branches.Count > 0)
+        {
+            push.Add(new Chip(Loc.Get("ChipNoRemote"), ChipKind.Info, Loc.Get("TipNoRemote")));
+            return;
+        }
+
+        var current = s.Branches.FirstOrDefault(b => b.IsCurrent);
+        if (current is not null)
+        {
+            var ahead = current.RemoteState is RemoteCheckState.LocalAhead or RemoteCheckState.Diverged
+                ? current.RemoteAhead ?? current.Ahead
+                : current.Ahead;
+            if (current.State == BranchSyncState.Unpublished && current.Ahead > 0)
+                push.Add(new Chip(Loc.F("ChipUnpublished", current.Ahead), ChipKind.Info, Tip(current)));
+            else if (current.HasUnpushed || current.RemoteSaysUnpushed)
+                push.Add(new Chip($"↑{ahead}", ChipKind.Info, Tip(current)));
+            if (current.Behind > 0)
+                push.Add(new Chip($"↓{current.Behind}", ChipKind.Neutral, Tip(current)));
+        }
+
+        var others = s.Branches.Where(b => !b.IsCurrent && (b.HasUnpushed || b.RemoteSaysUnpushed)).ToList();
+        if (others.Count > 0)
+            push.Add(new Chip(Loc.F("ChipOtherBranches", others.Count), ChipKind.Info,
+                string.Join("\n", others.Select(b => $"{b.Name}: ↑{b.Ahead}  → {b.Target ?? Loc.Get("AnyRemote")}"))));
+
+        if (s.RemoteHasUpdates)
+            push.Add(new Chip(Loc.Get("ChipRemoteUpdates"), ChipKind.Accent,
+                string.Join("\n", s.Branches.Where(b => b.RemoteHasUpdates).Select(b => $"{b.Name} ← {b.Target}"))));
+        if (s.RemoteError is not null)
+            push.Add(new Chip(Loc.Get("ChipRemoteError"), ChipKind.Danger, s.RemoteError));
+
+        if (push.Count == 0 && s.Branches.Count > 0)
+            push.Add(new Chip(Loc.Get("ChipPushed"), ChipKind.Success,
+                s.RemoteCheckedAt is null ? Loc.Get("TipLocalOnly") : Loc.F("TipRemoteChecked", s.RemoteCheckedAt)));
+    }
+
+    private static string Tip(BranchStatus b) =>
+        b.Target is null
+            ? $"{b.Name} → {Loc.Get("AnyRemote")}"
+            : $"{b.Name} → {b.Target} ({Loc.Get("Src" + b.TargetSource)})";
+}

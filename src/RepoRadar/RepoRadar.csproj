@@ -1,5 +1,17 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>RepoRadar</AssemblyName>
+    <RootNamespace>RepoRadar</RootNamespace>
+    <ApplicationIcon>Assets\RepoRadar.ico</ApplicationIcon>
+    <Description>Tracks uncommitted and unpushed changes across many git repositories.</Description>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <TieredPGO>true</TieredPGO>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\RepoRadar.Core\RepoRadar.Core.csproj" />
   </ItemGroup>
@@ -9,12 +21,10 @@
     <PackageReference Include="WPF-UI" Version="4.3.0" />
   </ItemGroup>
 
-  <PropertyGroup>
-    <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <UseWPF>true</UseWPF>
-  </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="Assets\RepoRadar.ico" />
+    <Resource Include="Assets\RepoRadar.png" />
+    <None Remove="Assets\make-icon.ps1" />
+  </ItemGroup>
 
 </Project>

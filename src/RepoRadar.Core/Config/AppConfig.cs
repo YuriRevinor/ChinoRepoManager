@@ -159,12 +159,12 @@ public sealed class RepoSettings
 
 public sealed class UiState
 {
-    public double Width { get; set; } = 1280;
-    public double Height { get; set; } = 780;
+    public double Width { get; set; } = 1440;
+    public double Height { get; set; } = 860;
     public double Left { get; set; } = double.NaN;
     public double Top { get; set; } = double.NaN;
     public bool Maximized { get; set; }
-    public double DetailWidth { get; set; } = 400;
+    public double DetailWidth { get; set; } = 380;
     public bool OnlyIssues { get; set; }
     public bool GroupByTag { get; set; } = true;
     public List<string> Collapsed { get; set; } = [];
