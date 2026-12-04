@@ -102,24 +102,27 @@ public sealed class BranchStatus
     public DateTime? RemoteCheckedAt { get; set; }
     public string? RemoteError { get; set; }
 
+    /// <summary>Left out of the checks by the repository's settings: listed, but never reported.</summary>
+    public bool Ignored { get; set; }
+
     public string? Target => TargetRemote is null ? null : $"{TargetRemote}/{TargetBranch}";
 
     /// <summary>Has commits that are not on the push target, judging from local data.</summary>
-    public bool HasUnpushed =>
+    public bool HasUnpushed => !Ignored && (
         State is BranchSyncState.Ahead or BranchSyncState.Diverged or BranchSyncState.NoRemote ||
-        (State == BranchSyncState.Unpublished && Ahead > 0);
+        (State == BranchSyncState.Unpublished && Ahead > 0));
 
     /// <summary>The live remote check says something local is not on the remote.</summary>
-    public bool RemoteSaysUnpushed =>
+    public bool RemoteSaysUnpushed => !Ignored && (
         RemoteState is RemoteCheckState.LocalAhead or RemoteCheckState.Diverged ||
-        (RemoteState == RemoteCheckState.MissingOnRemote && Ahead > 0);
+        (RemoteState == RemoteCheckState.MissingOnRemote && Ahead > 0));
 
-    public bool RemoteHasUpdates =>
+    public bool RemoteHasUpdates => !Ignored &&
         RemoteState is RemoteCheckState.RemoteAhead or RemoteCheckState.Diverged
             or RemoteCheckState.RemoteHasUnknownCommits;
 
     /// <summary>The push target has commits this branch lacks: known locally (behind) or from the live check.</summary>
-    public bool HasUpstreamUpdates => Behind > 0 || RemoteHasUpdates;
+    public bool HasUpstreamUpdates => !Ignored && (Behind > 0 || RemoteHasUpdates);
 }
 
 public sealed record FileChange(string Code, string Path);

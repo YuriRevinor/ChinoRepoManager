@@ -107,6 +107,8 @@ public sealed class AppConfig
         {
             if (string.IsNullOrWhiteSpace(k) || v is null) continue;
             v.Tags ??= [];
+            v.IgnoredBranches = (v.IgnoredBranches ?? [])
+                .Where(b => !string.IsNullOrWhiteSpace(b)).Select(b => b.Trim()).Distinct(StringComparer.Ordinal).ToList();
             v.DisplayName = string.IsNullOrWhiteSpace(v.DisplayName) ? null : v.DisplayName.Trim();
             v.BranchTargets ??= new Dictionary<string, string>(StringComparer.Ordinal);
             repos[PathUtil.Normalize(k)] = v;
@@ -193,13 +195,17 @@ public sealed class RepoSettings
     /// <summary>Do not report unpushed commits for this repository (e.g. a local-only repo).</summary>
     public bool SkipPushCheck { get; set; }
 
+    /// <summary>Local branches left out of the push checks (not reported as unpushed or behind).</summary>
+    public List<string> IgnoredBranches { get; set; } = [];
+
     /// <summary>Name shown in RepoRadar only; null = the folder name.</summary>
     public string? DisplayName { get; set; }
 
     [YamlIgnore, JsonIgnore]
     public bool IsEmpty =>
         Tags.Count == 0 && PushScope is null && string.IsNullOrEmpty(PushRemote) &&
-        BranchTargets.Count == 0 && !SkipPushCheck && DisplayName is null;
+        BranchTargets.Count == 0 && !SkipPushCheck && DisplayName is null &&
+        IgnoredBranches.Count == 0;
 }
 
 public sealed class UiState

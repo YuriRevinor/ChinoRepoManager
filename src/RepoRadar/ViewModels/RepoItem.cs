@@ -204,14 +204,17 @@ public sealed partial class RepoItem : ObservableObject
         if (!skipped && s.DetachedOrphanCommits > 0)
             push.Add(new Chip(Loc.F("ChipOrphan", s.DetachedOrphanCommits), ChipKind.Info, Loc.Get("TipOrphan")));
 
-        if (s.Remotes.Count == 0 && s.Branches.Count > 0)
+        var tracked = s.Branches.Count(b => !b.Ignored);
+        if (s.Remotes.Count == 0 && tracked > 0)
         {
             if (!skipped) push.Add(new Chip(Loc.Get("ChipNoRemote"), ChipKind.Info, Loc.Get("TipNoRemote")));
             return;
         }
 
         var current = s.Branches.FirstOrDefault(b => b.IsCurrent);
-        if (current is not null)
+        if (current is { Ignored: true })
+            push.Add(new Chip(Loc.Get("ChipBranchIgnored"), ChipKind.Neutral, Loc.Get("TipBranchIgnored")));
+        else if (current is not null)
         {
             var ahead = current.RemoteState is RemoteCheckState.LocalAhead or RemoteCheckState.Diverged
                 ? current.RemoteAhead ?? current.Ahead
@@ -238,7 +241,7 @@ public sealed partial class RepoItem : ObservableObject
         if (s.RemoteError is not null)
             push.Add(new Chip(Loc.Get("ChipRemoteError"), ChipKind.Danger, s.RemoteError));
 
-        if (push.Count == 0 && s.Branches.Count > 0)
+        if (push.Count == 0 && tracked > 0)
             push.Add(new Chip(Loc.Get("ChipPushed"), ChipKind.Success,
                 s.RemoteCheckedAt is null ? Loc.Get("TipLocalOnly") : Loc.F("TipRemoteChecked", s.RemoteCheckedAt)));
     }

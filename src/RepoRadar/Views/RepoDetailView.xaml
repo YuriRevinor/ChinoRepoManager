@@ -118,7 +118,7 @@
                             <DataTemplate DataType="{x:Type vm:BranchRowViewModel}">
                                 <Border Margin="0,6,0,0" Padding="10,8" CornerRadius="6"
                                         Background="{DynamicResource SubtleFillColorSecondaryBrush}">
-                                    <StackPanel>
+                                    <StackPanel x:Name="RowBody">
                                         <DockPanel>
                                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                                                 <ContentControl Content="{Binding StateChip}" ContentTemplate="{StaticResource ChipTemplate}" Focusable="False" />
@@ -135,20 +135,33 @@
                                                 </Border>
                                             </StackPanel>
                                         </DockPanel>
-                                        <TextBlock Margin="0,4,0,0" Style="{StaticResource Muted}">
+                                        <TextBlock x:Name="TargetLine" Margin="0,4,0,0" Style="{StaticResource Muted}">
                                             <Run Text="→" />
                                             <Run Text="{Binding TargetText, Mode=OneWay}" />
                                             <Run Text="·" />
                                             <Run Text="{Binding SourceText, Mode=OneWay}" />
                                         </TextBlock>
                                         <DockPanel Margin="0,6,0,0">
-                                            <TextBlock DockPanel.Dock="Left" Text="{l:T PushTarget}" Style="{StaticResource Muted}"
-                                                       VerticalAlignment="Center" Margin="0,0,8,0" />
-                                            <ComboBox ItemsSource="{Binding TargetOptions}" SelectedItem="{Binding SelectedTarget}"
-                                                      DisplayMemberPath="Label" MinWidth="160" />
+                                            <ui:ToggleSwitch DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center"
+                                                             IsChecked="{Binding IsTracked}" Content="{l:T TrackBranch}"
+                                                             ToolTip="{l:T TipTrackBranch}" />
+                                            <StackPanel x:Name="TargetPicker" Orientation="Horizontal">
+                                                <TextBlock Text="{l:T PushTarget}" Style="{StaticResource Muted}"
+                                                           VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                <ComboBox ItemsSource="{Binding TargetOptions}" SelectedItem="{Binding SelectedTarget}"
+                                                          DisplayMemberPath="Label" MinWidth="160" />
+                                            </StackPanel>
                                         </DockPanel>
                                     </StackPanel>
                                 </Border>
+                                <DataTemplate.Triggers>
+                                    <!-- an ignored branch: dimmed, without push target -->
+                                    <DataTrigger Binding="{Binding IsIgnored}" Value="True">
+                                        <Setter TargetName="TargetLine" Property="Visibility" Value="Collapsed" />
+                                        <Setter TargetName="TargetPicker" Property="Visibility" Value="Hidden" />
+                                        <Setter TargetName="RowBody" Property="Opacity" Value="0.65" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

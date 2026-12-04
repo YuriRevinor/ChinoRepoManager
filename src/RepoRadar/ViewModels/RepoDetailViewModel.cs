@@ -130,6 +130,14 @@ public sealed partial class RepoDetailViewModel : ObservableObject
         _ = Owner.OnRepoSettingsChangedAsync(Item, reinspect: true);
     }
 
+    internal void SetBranchTracked(string branch, bool tracked)
+    {
+        var ignored = Owner.Config.GetOrAddRepo(Path).IgnoredBranches;
+        ignored.Remove(branch);
+        if (!tracked) ignored.Add(branch);
+        _ = Owner.OnRepoSettingsChangedAsync(Item, reinspect: true);
+    }
+
     internal void SetBranchTarget(string branch, string? target)
     {
         var targets = Owner.Config.GetOrAddRepo(Path).BranchTargets;
@@ -195,6 +203,7 @@ public sealed partial class BranchRowViewModel : ObservableObject
         }
         TargetOptions = options;
         _selectedTarget = options.First(o => o.Value == configured);
+        _isTracked = !b.Ignored;
         _ready = true;
     }
 
@@ -204,7 +213,19 @@ public sealed partial class BranchRowViewModel : ObservableObject
     public string TargetText => Branch.Target ?? Loc.Get("AnyRemote");
     public string SourceText => Loc.Get("Src" + Branch.TargetSource);
 
-    public Chip StateChip => Branch.State switch
+    /// <summary>Off: the branch is left out of the push checks (repository setting).</summary>
+    [ObservableProperty] private bool _isTracked;
+
+    partial void OnIsTrackedChanged(bool value)
+    {
+        if (_ready) _parent.SetBranchTracked(Name, value);
+    }
+
+    public bool IsIgnored => Branch.Ignored;
+
+    public Chip StateChip => Branch.Ignored
+        ? new Chip(Loc.Get("ChipBranchIgnored"), ChipKind.Neutral, Loc.Get("TipBranchIgnored"))
+        : Branch.State switch
     {
         BranchSyncState.Synced => new Chip(Loc.Get("StateSynced"), ChipKind.Success),
         BranchSyncState.Ahead => new Chip($"↑{Branch.Ahead}", ChipKind.Info, Loc.Get("TipAhead")),

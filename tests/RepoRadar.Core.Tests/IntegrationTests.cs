@@ -200,6 +200,30 @@ public sealed class IntegrationTests : IDisposable
     }
 
     [Fact]
+    public async Task Ignored_branches_are_listed_but_not_reported()
+    {
+        var repo = await NewRepo(Path.Combine(_tmp, "branches"));
+        await Git(repo, "branch", "exp");
+        var entry = new RepoEntry { Path = repo };
+        var inspector = new RepoInspector(_git);
+
+        var settings = new RepoSettings { IgnoredBranches = ["exp"] };
+        var s = await inspector.InspectAsync(entry, new InspectOptions { Settings = settings }, null, CancellationToken.None);
+        Assert.Equal(2, s.Branches.Count);
+        var exp = s.Branches.Single(b => b.Name == "exp");
+        Assert.True(exp.Ignored);
+        Assert.Null(exp.Target);
+        Assert.False(exp.HasUnpushed);
+        Assert.True(s.HasUnpushed); // main has no remote either
+
+        settings.IgnoredBranches.Add("main");
+        var none = await inspector.InspectAsync(entry, new InspectOptions { Settings = settings }, null, CancellationToken.None);
+        Assert.All(none.Branches, b => Assert.True(b.Ignored));
+        Assert.False(none.HasUnpushed);
+        Assert.False(none.HasUpstreamUpdates);
+    }
+
+    [Fact]
     public async Task Upstream_updates_show_even_when_push_is_ignored()
     {
         var remote = Path.Combine(_tmp, "up.git");

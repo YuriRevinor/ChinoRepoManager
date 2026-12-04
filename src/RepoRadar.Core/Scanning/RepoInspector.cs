@@ -154,6 +154,13 @@ public sealed class RepoInspector(GitRunner git)
         {
             ct.ThrowIfCancellationRequested();
             var b = new BranchStatus { Name = lb.Name, Oid = lb.Oid, IsCurrent = lb.Name == s.Branch };
+            if (o.Settings?.IgnoredBranches.Contains(lb.Name) == true)
+            {
+                // Listed so it can be tracked again, but neither resolved nor compared.
+                b.Ignored = true;
+                s.Branches.Add(b);
+                continue;
+            }
             ResolveTarget(b, lb, o.Settings, remotes, pushDefault, branchPushRemote);
             await CompareAsync(entry.Path, b, remotes, remoteRefs, ct).ConfigureAwait(false);
             s.Branches.Add(b);
@@ -330,7 +337,7 @@ public sealed class RepoInspector(GitRunner git)
     public async Task CheckRemoteAsync(RepoEntry entry, RepoStatus s, TimeSpan timeout, CancellationToken ct)
     {
         if (!s.PushChecked || s.Error is not null) return;
-        var targets = s.Branches.Where(b => b.TargetRemote is not null).ToList();
+        var targets = s.Branches.Where(b => !b.Ignored && b.TargetRemote is not null).ToList();
         var remoteNames = targets.Select(b => b.TargetRemote!).Distinct(StringComparer.Ordinal).ToList();
 
         var heads = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
