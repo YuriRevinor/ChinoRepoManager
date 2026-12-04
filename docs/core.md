@@ -1,0 +1,106 @@
+# core 模块
+
+`src/RepoRadar.Core/`：配置、仓库发现、本地状态、推送判断、远端检查。不依赖 WPF。
+
+## 当前设计
+
+### 代码结构
+
+| 文件 | 职责 |
+|---|---|
+| `Config/AppConfig.cs` | 配置模型：`AppConfig`、`ScanRoot`、`TagDefinition`、`RepoSettings`、`UiState` |
+| `Config/JsonStore.cs` | 读写程序目录下的 `config.json`、`cache.json`；先写临时文件再替换 |
+| `PathUtil.cs` | 路径规范化（完整路径、反斜杠、无尾分隔符、盘符大写）与比较 |
+| `Git/GitInstall.cs` | 定位 git.exe |
+| `Git/GitRunner.cs` | 启动 git 进程 |
+| `Git/GitDir.cs` | 不启动 git，直接从磁盘解析 `.git`（gitdir、commondir、进行中的操作、`.gitmodules`） |
+| `Git/StatusParser.cs` | 解析 `git status --porcelain=v2 --branch -z` |
+| `Model/RepoModels.cs` | `RepoEntry`、`RepoStatus`、`BranchStatus` 及枚举 |
+| `Model/ScanCache.cs` | `cache.json` 的结构 |
+| `Scanning/GlobSet.cs` | 排除规则匹配 |
+| `Scanning/RepoDiscovery.cs` | 仓库发现 |
+| `Scanning/RepoInspector.cs` | 本地检查、远端检查、fetch |
+
+### 配置（config.json）
+
+位于 exe 所在目录。主要字段：
+
+| 字段 | 默认 | 说明 |
+|---|---|---|
+| `language` | `auto` | `auto` / `zh-CN` / `en-US` |
+| `theme` | `system` | `system` / `light` / `dark` |
+| `gitPath`、`gitExtensionsPath` | 空 | 空表示自动探测 |
+| `maxParallelism` | 0 | 0 = 自动（CPU 核数，限制在 2–16） |
+| `refreshOnStartup` | true | 启动时自动做一次本地刷新 |
+| `countUntracked`、`countStash` | true | 未跟踪文件、stash 是否算"未提交"；被 ignore 的文件永远不算 |
+| `pushScope` | `AllBranches` | 检查所有本地分支或仅当前分支，可按仓库覆盖 |
+| `remoteCheckIntervalMinutes` | 0 | 定时远端检查，0 = 只手动 |
+| `remoteTimeoutSeconds` | 20 | 单次 `ls-remote` 超时 |
+| `roots` | 空 | 白名单：扫描根（`path`、`enabled`、`recursive`、`maxDepth`=6、`tags`） |
+| `excludes` | node_modules 等 | 黑名单 glob |
+| `tags` | 空 | 标签定义（名称、颜色） |
+| `repos` | 空 | 按仓库路径的设置：`tags`、`pushScope`、`pushRemote`、`branchTargets`、`skipPushCheck`；空条目保存时自动删除 |
+| `ui` | | 窗口位置大小、筛选开关、折叠状态 |
+
+读取失败时把原文件另存为 `config.json.broken` 并使用默认值。
+
+### 仓库发现（RepoDiscovery）
+
+扫描根的语义：
+
+- **递归**（默认，`maxDepth` = 6，0 = 不限）：从根路径向下逐层遍历，根路径本身是仓库也算；找到仓库后继续进入它内部，找嵌套仓库和子模块，归到最近的父仓库下。
+- **不递归**：根路径本身是仓库 → 只取这一个，不进入内部；根路径不是仓库 → 只看直接下一级子文件夹，是仓库就列出。
+- **两种模式**下，linked worktree 都通过主仓库的 `git worktree list --porcelain` 挂到主仓库下；遍历时碰到的 linked worktree 不单独列出，避免重复。主仓库未被跟踪的 linked worktree 单独作为顶层条目显示。
+- 排除规则命中的文件夹整枝跳过；`.git` 目录与符号链接/联接点不进入；隐藏和系统属性的文件夹照常扫描。
+- 只有 `.git/worktrees` 目录存在时才调用 `git worktree list`，其余判断全部直接读磁盘。
+
+类型判定：父仓库 `.gitmodules` 中列出的路径为 Submodule，否则为 Nested；没有父仓库的为 Repository。
+
+排除规则语法：不含 `/` 的模式匹配任意位置的文件夹名（如 `node_modules`、`*.cache`）；含 `/` 的模式匹配完整路径（如 `D:/Sample/old`、`**/build/out`、`E:/Backup/*`）；不区分大小写，`*` 不跨目录，`**` 跨目录，`#` 开头为注释。
+
+### 本地检查（InspectAsync，不联网）
+
+1. 从磁盘读进行中的操作（合并、变基、cherry-pick、revert、bisect）。
+2. `git status --porcelain=v2 --branch -z --ignore-submodules=dirty --untracked-files=normal|no [--show-stash]`
+   - 子模块内部的改动由子模块自己报告；父仓库只报告子模块指向的提交变化。
+   - linked worktree 不统计 stash（与主仓库共享）。
+   - 统计暂存、未暂存、未跟踪、冲突、stash；记录前 300 个改动文件。
+3. 推送判断（仓库设置 `skipPushCheck` 时跳过）：一次 `for-each-ref` 取全部本地分支与远端跟踪分支，一次 `git config --get-regexp` 取远端列表与推送配置。
+4. 检查范围：`AllBranches` 或 `CurrentBranch`（仓库设置优先于全局）；linked worktree 只检查自己当前的分支。
+5. 每个分支的推送目标，先命中先用：
+   1. RepoRadar 中该分支的设置（`branchTargets`）
+   2. RepoRadar 中该仓库的推送远端（`pushRemote`），分支同名
+   3. git `branch.<b>.pushRemote`，分支同名
+   4. git `remote.pushDefault`，分支同名
+   5. 上游分支（`branch.<b>.remote/merge`）
+   6. `origin`，或唯一的远端，分支同名
+   7. 有多个远端且以上都没有：与所有远端比较（`--not --remotes`）
+6. 比较：目标提交号相同 → Synced；目标存在 → `rev-list --left-right --count` 得领先/落后；目标不存在 → Unpublished，领先数为该远端所有分支都没有的提交数；仓库没有远端 → NoRemote（算未推送，可按仓库关闭）。
+7. 游离 HEAD：统计只有 HEAD 能到达的提交（`--not --branches --remotes`），大于 0 算未推送。
+8. 上次远端检查的结果在分支提交号与目标都没变时保留。
+
+"未提交" = 暂存 + 未暂存 + 冲突 > 0，或（开启时）未跟踪 > 0、stash > 0，或有进行中的操作。
+"未推送" = 任一分支领先 / 分叉 / 无远端 / 未发布且有独有提交，或远端检查发现本地领先，或游离 HEAD 有独有提交。
+
+### 远端检查（CheckRemoteAsync，只读）
+
+- 对推送目标涉及的每个远端并发执行 `git ls-remote --heads <remote>`（超时可配）。
+- 远端提交号与本地相同 → InSync；远端没有该分支 → MissingOnRemote；本地已有该远端提交 → 用 `rev-list` 得出 LocalAhead / RemoteAhead / Diverged；本地没有该提交 → RemoteHasUnknownCommits（"远端有更新"）。
+- 失败的远端记为 Error 并附 git 的错误信息。
+
+### fetch（FetchAsync）
+
+`git fetch --all`，超时 5 分钟，只由用户在界面上手动触发。
+
+### 调用 git（GitRunner / GitInstall）
+
+- git 位置：配置路径 → PATH → `Program Files\Git\cmd`。若找到的是 Git for Windows 的 `cmd\git.exe` 或 `bin\git.exe` 启动器，直接启动 `mingw64\bin\git.exe`，并像启动器一样把 `mingw64\bin;usr\bin` 加到 PATH，每次调用少起一个进程。
+- 统一参数：`--no-pager -c core.quotepath=false -c color.ui=false`。
+- 环境变量：`GIT_OPTIONAL_LOCKS=0`（不抢 index 锁）、`GIT_TERMINAL_PROMPT=0`、`GCM_INTERACTIVE=never`（不弹凭据输入）。
+- 无窗口、stdin 立即关闭；超时后结束整个进程树。
+
+## 任务索引
+
+| 任务 | 简介 |
+|---|---|
+| [001-20261204-核心库首版](core/001-20261204-核心库首版.md) | 配置、发现、本地状态、推送判断、远端检查、fetch，以及 21 个测试 |

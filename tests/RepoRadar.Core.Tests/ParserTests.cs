@@ -1,0 +1,113 @@
+using RepoRadar.Core.Model;
+using RepoRadar.Core.Git;
+using RepoRadar.Core.Scanning;
+
+namespace RepoRadar.Core.Tests;
+
+public class ParserTests
+{
+    [Fact]
+    public void StatusParser_counts_every_kind_of_change()
+    {
+        var output = string.Join('\0',
+            "# branch.oid 1234567890abcdef1234567890abcdef12345678",
+            "# branch.head main",
+            "# branch.upstream origin/main",
+            "# branch.ab +1 -0",
+            "# stash 2",
+            "1 M. N... 100644 100644 100644 aaa bbb staged.txt",
+            "1 .M N... 100644 100644 100644 aaa bbb dir/with space.txt",
+            "1 MM N... 100644 100644 100644 aaa bbb both.txt",
+            "2 R. N... 100644 100644 100644 aaa bbb R100 new name.txt",
+            "old name.txt",
+            "u UU N... 100644 100644 100644 100644 aaa bbb ccc conflict.txt",
+            "? untracked.txt",
+            "? other/untracked2.txt",
+            "");
+        var s = new RepoStatus();
+        StatusParser.Parse(output, s);
+
+        Assert.Equal("main", s.Branch);
+        Assert.False(s.Detached);
+        Assert.Equal(2, s.Stashes);
+        Assert.Equal(3, s.Staged);    // M., MM, R.
+        Assert.Equal(2, s.Modified);  // .M, MM
+        Assert.Equal(1, s.Conflicts);
+        Assert.Equal(2, s.Untracked);
+        Assert.Equal(7, s.TotalChanges);
+        Assert.Contains(s.Changes, c => c.Path == "dir/with space.txt" && c.Code == " M");
+        Assert.Contains(s.Changes, c => c.Path == "new name.txt" && c.Code == "R ");
+        Assert.DoesNotContain(s.Changes, c => c.Path == "old name.txt");
+    }
+
+    [Fact]
+    public void StatusParser_detached_and_unborn()
+    {
+        var s = new RepoStatus();
+        StatusParser.Parse("# branch.oid (initial)\0# branch.head (detached)\0", s);
+        Assert.True(s.Detached);
+        Assert.True(s.Unborn);
+        Assert.Null(s.Branch);
+        Assert.Null(s.HeadOid);
+    }
+
+    [Theory]
+    [InlineData(@"D:\Sample\app\node_modules", true)]
+    [InlineData(@"D:\Sample\app\Node_Modules", true)]
+    [InlineData(@"D:\Sample\app\src", false)]
+    [InlineData(@"E:\Data\old", true)]
+    [InlineData(@"E:\Data\old2", false)]
+    [InlineData(@"E:\x\build\out", true)]
+    [InlineData(@"E:\x\cache.tmp", true)]
+    [InlineData(@"E:\Archive\a", true)]
+    public void GlobSet_matches_names_and_paths(string path, bool excluded)
+    {
+        var g = new GlobSet(["node_modules", @"E:\Data\old", "build/out", "*.tmp", "E:/Backup/*", "# comment"]);
+        Assert.Equal(excluded, g.IsExcluded(path));
+    }
+
+    [Fact]
+    public void GlobSet_double_star()
+    {
+        var g = new GlobSet(["**/third_party/**", "E:/a/**/gen"]);
+        Assert.True(g.IsExcluded(@"C:\p\third_party"));
+        Assert.True(g.IsExcluded(@"E:\a\gen"));
+        Assert.True(g.IsExcluded(@"E:\a\b\c\gen"));
+        Assert.False(g.IsExcluded(@"E:\b\gen"));
+    }
+
+    [Theory]
+    [InlineData("origin/main", "origin", "main")]
+    [InlineData("origin/feature/x", "origin", "feature/x")]
+    [InlineData("my/fork/main", "my/fork", "main")]
+    [InlineData("refs/remotes/origin/dev", "origin", "dev")]
+    public void SplitRemoteBranch_prefers_known_remotes(string value, string remote, string branch)
+    {
+        var r = RepoInspector.SplitRemoteBranch(value, ["origin", "my/fork", "my"]);
+        Assert.Equal((remote, branch), r);
+    }
+
+    [Fact]
+    public void Worktree_list_parsing()
+    {
+        const string output = "worktree E:/code/app\nHEAD abc\nbranch refs/heads/main\n\n" +
+                              "worktree E:/code/app-feature\nHEAD def\nbranch refs/heads/feature\n\n" +
+                              "worktree E:/code/bare.git\nbare\n\n";
+        var list = RepoDiscovery.ParseWorktreeList(output);
+        Assert.Equal(3, list.Count);
+        Assert.Equal(@"D:\Sample\app-feature", list[1].Path);
+        Assert.True(list[2].Bare);
+    }
+
+    [Fact]
+    public void LsRemote_and_config_parsing()
+    {
+        var heads = RepoInspector.ParseLsRemote("aaa\trefs/heads/main\nbbb\trefs/heads/feat/x\nccc\trefs/tags/v1\n");
+        Assert.Equal("aaa", heads["main"]);
+        Assert.Equal("bbb", heads["feat/x"]);
+        Assert.False(heads.ContainsKey("v1"));
+
+        var cfg = RepoInspector.ParseConfigZ("remote.origin.url\nhttps://x\0branch.Feat.pushremote\nfork\0").ToList();
+        Assert.Equal(("branch.Feat.pushremote", "fork"), cfg[1]);
+    }
+}

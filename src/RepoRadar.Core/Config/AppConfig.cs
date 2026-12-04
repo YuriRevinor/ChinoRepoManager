@@ -1,0 +1,172 @@
+namespace RepoRadar.Core.Config;
+
+/// <summary>Which local branches are checked for unpushed commits.</summary>
+public enum PushScope
+{
+    AllBranches,
+    CurrentBranch,
+}
+
+/// <summary>Everything the user can configure. Stored as config.json next to the exe.</summary>
+public sealed class AppConfig
+{
+    public const int CurrentVersion = 1;
+
+    public int Version { get; set; } = CurrentVersion;
+
+    /// <summary>auto | zh-CN | en-US</summary>
+    public string Language { get; set; } = "auto";
+
+    /// <summary>system | light | dark</summary>
+    public string Theme { get; set; } = "system";
+
+    /// <summary>Full path of git.exe; empty = the git found on PATH.</summary>
+    public string? GitPath { get; set; }
+
+    /// <summary>Full path of GitExtensions.exe; empty = detect automatically.</summary>
+    public string? GitExtensionsPath { get; set; }
+
+    /// <summary>How many git processes may run at once; 0 = automatic.</summary>
+    public int MaxParallelism { get; set; }
+
+    public bool RefreshOnStartup { get; set; } = true;
+
+    /// <summary>Untracked files count as uncommitted changes (ignored files never do).</summary>
+    public bool CountUntracked { get; set; } = true;
+
+    /// <summary>Stash entries count as uncommitted changes.</summary>
+    public bool CountStash { get; set; } = true;
+
+    public PushScope PushScope { get; set; } = PushScope.AllBranches;
+
+    /// <summary>Check remotes with git ls-remote every N minutes; 0 = only when asked.</summary>
+    public int RemoteCheckIntervalMinutes { get; set; }
+
+    public int RemoteTimeoutSeconds { get; set; } = 20;
+
+    /// <summary>Whitelist: folders to scan, or single repositories.</summary>
+    public List<ScanRoot> Roots { get; set; } = [];
+
+    /// <summary>Blacklist: glob patterns for folders that are never scanned.</summary>
+    public List<string> Excludes { get; set; } = DefaultExcludes();
+
+    public List<TagDefinition> Tags { get; set; } = [];
+
+    /// <summary>Per-repository settings, keyed by the repository's full path.</summary>
+    public Dictionary<string, RepoSettings> Repos { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public UiState Ui { get; set; } = new();
+
+    public static List<string> DefaultExcludes() =>
+    [
+        "node_modules",
+        ".venv",
+        "venv",
+        "__pycache__",
+        ".vs",
+        "$RECYCLE.BIN",
+        "System Volume Information",
+    ];
+
+    public int EffectiveParallelism =>
+        MaxParallelism > 0 ? MaxParallelism : Math.Clamp(Environment.ProcessorCount, 2, 16);
+
+    public RepoSettings? FindRepo(string path) =>
+        Repos.TryGetValue(PathUtil.Normalize(path), out var s) ? s : null;
+
+    public RepoSettings GetOrAddRepo(string path)
+    {
+        var key = PathUtil.Normalize(path);
+        if (!Repos.TryGetValue(key, out var s))
+        {
+            s = new RepoSettings();
+            Repos[key] = s;
+        }
+        return s;
+    }
+
+    /// <summary>Repairs values that may be missing or invalid after hand editing.</summary>
+    public void Normalize()
+    {
+        Roots ??= [];
+        Excludes ??= DefaultExcludes();
+        Tags ??= [];
+        Ui ??= new UiState();
+        var repos = new Dictionary<string, RepoSettings>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (k, v) in Repos ?? [])
+        {
+            if (string.IsNullOrWhiteSpace(k) || v is null) continue;
+            v.Tags ??= [];
+            v.BranchTargets ??= new Dictionary<string, string>(StringComparer.Ordinal);
+            repos[PathUtil.Normalize(k)] = v;
+        }
+        Repos = repos;
+        foreach (var r in Roots) r.Tags ??= [];
+        Roots.RemoveAll(r => string.IsNullOrWhiteSpace(r.Path));
+        if (RemoteTimeoutSeconds <= 0) RemoteTimeoutSeconds = 20;
+        if (MaxParallelism < 0) MaxParallelism = 0;
+    }
+}
+
+public sealed class ScanRoot
+{
+    public string Path { get; set; } = "";
+
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>
+    /// true: walk sub-folders (up to <see cref="MaxDepth"/>) and look inside repositories for
+    /// nested repositories and submodules.
+    /// false: only the folder itself if it is a repository, otherwise its direct sub-folders.
+    /// </summary>
+    public bool Recursive { get; set; } = true;
+
+    /// <summary>Maximum folder depth below the root when recursive; 0 = unlimited.</summary>
+    public int MaxDepth { get; set; } = 6;
+
+    /// <summary>Tags given to every repository found under this root.</summary>
+    public List<string> Tags { get; set; } = [];
+}
+
+public sealed class TagDefinition
+{
+    public string Name { get; set; } = "";
+
+    /// <summary>#RRGGBB</summary>
+    public string Color { get; set; } = "#3B82F6";
+}
+
+public sealed class RepoSettings
+{
+    public List<string> Tags { get; set; } = [];
+
+    /// <summary>null = use the global setting.</summary>
+    public PushScope? PushScope { get; set; }
+
+    /// <summary>Remote every branch is compared with (e.g. "myfork"); null = detect.</summary>
+    public string? PushRemote { get; set; }
+
+    /// <summary>Per-branch push target, branch name → "remote/branch".</summary>
+    public Dictionary<string, string> BranchTargets { get; set; } = new(StringComparer.Ordinal);
+
+    /// <summary>Do not report unpushed commits for this repository (e.g. a local-only repo).</summary>
+    public bool SkipPushCheck { get; set; }
+
+    public bool IsEmpty =>
+        Tags.Count == 0 && PushScope is null && string.IsNullOrEmpty(PushRemote) &&
+        BranchTargets.Count == 0 && !SkipPushCheck;
+}
+
+public sealed class UiState
+{
+    public double Width { get; set; } = 1280;
+    public double Height { get; set; } = 780;
+    public double Left { get; set; } = double.NaN;
+    public double Top { get; set; } = double.NaN;
+    public bool Maximized { get; set; }
+    public double DetailWidth { get; set; } = 400;
+    public bool OnlyIssues { get; set; }
+    public bool GroupByTag { get; set; } = true;
+    public List<string> Collapsed { get; set; } = [];
+    public List<string> CollapsedGroups { get; set; } = [];
+}

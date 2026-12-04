@@ -1,0 +1,18 @@
+# Local toolchain (installed by build.ps1)
+/.tool/
+
+# Build output
+bin/
+obj/
+/dist/
+/artifacts/
+*.user
+*.suo
+.vs/
+.idea/
+TestResults/
+
+# Runtime files written next to the exe during local runs
+config.json
+cache.json
+*.tmp
