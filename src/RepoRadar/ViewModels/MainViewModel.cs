@@ -53,10 +53,12 @@ public sealed partial class MainViewModel : ObservableObject
     public string? GitExtensionsExe { get; private set; }
     public string? GitDisplayPath => _git?.Install.DisplayPath;
 
-    public ObservableCollection<NavEntry> Nav { get; } = [];
+    public ObservableCollection<NavEntry> StatusNav { get; } = [];
+    public ObservableCollection<NavEntry> TagNav { get; } = [];
 
     [ObservableProperty] private ObservableCollection<ListRow> _rows = [];
-    [ObservableProperty] private NavEntry? _selectedNav;
+    [ObservableProperty] private NavEntry? _selectedStatus;
+    [ObservableProperty] private NavEntry? _selectedTag;
     [ObservableProperty] private ListRow? _selectedRow;
     [ObservableProperty] private RepoItem? _selectedItem;
     [ObservableProperty] private RepoDetailViewModel? _detail;
@@ -73,12 +75,20 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _bannerMessage = "";
     [ObservableProperty] private InfoBarSeverity _bannerSeverity;
     [ObservableProperty] private bool _isEmpty = true;
-    [ObservableProperty] private bool _hasNoRoots;
+    [ObservableProperty] private bool _hasNoSources;
 
     public bool IsIdle => !IsBusy;
 
     partial void OnIsBusyChanged(bool value) => OnPropertyChanged(nameof(IsIdle));
-    partial void OnSelectedNavChanged(NavEntry? value) { if (!_loading) RebuildRows(); }
+    partial void OnSelectedStatusChanged(NavEntry? value) => OnFilterChanged();
+    partial void OnSelectedTagChanged(NavEntry? value) => OnFilterChanged();
+
+    private void OnFilterChanged()
+    {
+        if (_loading) return;
+        UpdateNavCounts();
+        RebuildRows();
+    }
     partial void OnSearchTextChanged(string value) => RebuildRows();
 
     partial void OnOnlyIssuesChanged(bool value)
@@ -113,7 +123,7 @@ public sealed partial class MainViewModel : ObservableObject
         _loading = false;
         RebuildRows();
         UpdateRemoteTimer();
-        if (Config.RefreshOnStartup && Config.Roots.Count > 0 && _git is not null)
+        if (Config.RefreshOnStartup && (Config.Roots.Count > 0 || Config.Repositories.Count > 0) && _git is not null)
             _ = RefreshAsync();
     }
 
@@ -285,9 +295,9 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     private static string LocalizeProblem(string problem) =>
-        problem.StartsWith("Folder not found: ", StringComparison.Ordinal)
-            ? Loc.F("RootMissing", problem[18..])
-            : problem;
+        problem.StartsWith("Folder not found: ", StringComparison.Ordinal) ? Loc.F("RootMissing", problem[18..])
+        : problem.StartsWith("Repository not found: ", StringComparison.Ordinal) ? Loc.F("RepoMissing", problem[22..])
+        : problem;
 
     private async Task InspectAsync(List<RepoItem> items, CancellationToken ct)
     {
@@ -423,6 +433,107 @@ public sealed partial class MainViewModel : ObservableObject
         var options = InspectOptions.For(Config, item.Entry);
         item.SetStatus(await inspector.InspectAsync(item.Entry, options, null, CancellationToken.None));
     });
+
+    // ---------------------------------------------------------------- added and removed repositories
+
+    /// <summary>True when the folder itself is a git working tree (not just inside one).</summary>
+    public static bool IsRepoRoot(string folder)
+    {
+        try { return GitDirInfo.Resolve(PathUtil.Normalize(folder)) is not null; }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException) { return false; }
+    }
+
+    [RelayCommand]
+    private async Task AddRepos()
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Multiselect = true, Title = Loc.Get("PickRepos") };
+        if (dialog.ShowDialog(Application.Current.MainWindow) != true) return;
+        await AddReposAsync(dialog.FolderNames);
+    }
+
+    /// <summary>Puts repository folders on the added list and shows them at once, without scanning.</summary>
+    public async Task AddReposAsync(IEnumerable<string> folders)
+    {
+        if (IsBusy)
+        {
+            ShowBanner(InfoBarSeverity.Warning, Loc.Get("BusyTryLater"));
+            return;
+        }
+        var rejected = new List<string>();
+        string? last = null;
+        foreach (var folder in folders)
+        {
+            if (!IsRepoRoot(folder))
+            {
+                rejected.Add(folder);
+                continue;
+            }
+            var path = PathUtil.Normalize(folder);
+            Config.HiddenRepos.RemoveAll(h => PathUtil.Same(h, path));
+            if (Config.FindAdded(path) is null) Config.Repositories.Add(new AddedRepo { Path = path });
+            last = path;
+        }
+        if (rejected.Count > 0) ShowBanner(InfoBarSeverity.Warning, Loc.F("NotRepoRoot", string.Join("\n", rejected)));
+        if (last is null) return;
+
+        SaveConfig();
+        await RebuildListAsync();
+        if (_items.TryGetValue(last, out var item)) SelectedItem = item;
+        RebuildRows();
+    }
+
+    [RelayCommand]
+    private async Task RemoveRepo(RepoItem? item)
+    {
+        if (item is null) return;
+        if (IsBusy)
+        {
+            ShowBanner(InfoBarSeverity.Warning, Loc.Get("BusyTryLater"));
+            return;
+        }
+        var path = item.Path;
+        var wasAdded = Config.Repositories.RemoveAll(r => PathUtil.Same(r.Path, path)) > 0;
+        // Something only the added list produced simply goes; anything a scan would find again is hidden.
+        var hide = !wasAdded || item.Entry.RootPath.Length > 0;
+        if (hide && !Config.IsHidden(path)) Config.HiddenRepos.Add(path);
+        SaveConfig();
+        await RebuildListAsync();
+        if (hide) ShowBanner(InfoBarSeverity.Informational, Loc.F("RepoHidden", PathUtil.Name(path)));
+    }
+
+    /// <summary>Applies the added and hidden lists to the current list without walking the disk.</summary>
+    private async Task RebuildListAsync()
+    {
+        if (_git is null) CreateGit();
+        if (_git is null) return;
+        var cts = Begin();
+        try
+        {
+            ProgressIndeterminate = true;
+            ProgressText = Loc.Get("Discovering");
+            var current = _items.Values.Select(i => i.Entry).ToList();
+            var result = await new RepoDiscovery(_git).RebuildAsync(Config, current, cts.Token);
+            Reconcile(result.Repos);
+            if (result.Problems.Count > 0)
+                ShowBanner(InfoBarSeverity.Warning, string.Join("\n", result.Problems.Select(LocalizeProblem)));
+            BuildNav();
+            RebuildRows();
+
+            ProgressIndeterminate = false;
+            var fresh = _items.Values.Where(i => i.Status is null).ToList();
+            if (fresh.Count > 0) await InspectAsync(fresh, cts.Token);
+            else AfterStatusChange();
+            SaveCache();
+        }
+        catch (OperationCanceledException)
+        {
+            ProgressText = Loc.Get("Cancelled");
+        }
+        finally
+        {
+            End();
+        }
+    }
 
     // ---------------------------------------------------------------- external tools
 
@@ -566,9 +677,11 @@ public sealed partial class MainViewModel : ObservableObject
         RebuildRows();
     }
 
-    private bool NavMatches(RepoItem tree, NavEntry? nav) => nav?.Kind switch
+    /// <summary>One side bar filter applied to a whole tree (a tree shows or hides as one).</summary>
+    private static bool NavMatches(RepoItem tree, NavEntry? nav) => nav?.Kind switch
     {
         NavKind.Issues => tree.SubtreeHasIssue,
+        NavKind.UpstreamUpdates => tree.SubtreeHasUpstreamUpdates,
         NavKind.Untagged => !tree.SubtreeTagNames.Any(),
         NavKind.Tag => tree.SubtreeTagNames.Contains(nav.TagName!, StringComparer.OrdinalIgnoreCase),
         _ => true,
@@ -600,23 +713,26 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (_loading) return;
         var search = SearchText.Trim();
-        var nav = SelectedNav;
-        var trees = _top.Where(t => NavMatches(t, nav) && SubtreeVisible(t, search)).ToList();
+        var tag = SelectedTag;
+        var trees = _top.Where(t => NavMatches(t, SelectedStatus) && NavMatches(t, tag) && SubtreeVisible(t, search)).ToList();
         var rows = new List<ListRow>();
 
         if (GroupByTag)
         {
             var groups = new List<(TagGroup Group, List<RepoItem> Trees)>();
-            var tagDefs = nav?.Kind == NavKind.Tag
-                ? Config.Tags.Where(t => string.Equals(t.Name, nav.TagName, StringComparison.OrdinalIgnoreCase))
-                : Config.Tags;
+            var tagDefs = tag?.Kind switch
+            {
+                NavKind.Tag => Config.Tags.Where(t => string.Equals(t.Name, tag.TagName, StringComparison.OrdinalIgnoreCase)),
+                NavKind.Untagged => [],
+                _ => Config.Tags,
+            };
             foreach (var def in tagDefs)
             {
                 var members = trees.Where(t => t.SubtreeTagNames.Contains(def.Name, StringComparer.OrdinalIgnoreCase)).ToList();
                 if (members.Count > 0)
                     groups.Add((Group("tag:" + def.Name, def.Name, def.Name, TagBrush(def.Name)), members));
             }
-            if (nav?.Kind != NavKind.Tag)
+            if (tag?.Kind != NavKind.Tag)
             {
                 var untagged = trees.Where(t => !t.SubtreeTagNames.Any()).ToList();
                 if (untagged.Count > 0)
@@ -647,7 +763,7 @@ public sealed partial class MainViewModel : ObservableObject
             _rebuilding = false;
         }
         IsEmpty = _items.Count == 0;
-        HasNoRoots = Config.Roots.Count == 0;
+        HasNoSources = Config.Roots.Count == 0 && Config.Repositories.Count == 0;
         UpdateSummary();
     }
 
@@ -655,37 +771,58 @@ public sealed partial class MainViewModel : ObservableObject
 
     public void BuildNav()
     {
-        var selectedKey = SelectedNav?.Key ?? NavKind.All.ToString();
+        var statusKey = SelectedStatus?.Key ?? nameof(NavKind.All);
+        var tagKey = SelectedTag?.Key ?? nameof(NavKind.AllTags);
         var wasLoading = _loading;
         _loading = true;
-        Nav.Clear();
-        Nav.Add(new NavEntry(NavKind.All));
-        Nav.Add(new NavEntry(NavKind.Issues));
-        Nav.Add(new NavEntry(NavKind.Untagged));
-        if (Config.Tags.Count > 0) Nav.Add(new NavEntry(NavKind.Header));
-        foreach (var t in Config.Tags) Nav.Add(new NavEntry(NavKind.Tag, t.Name) { Brush = TagBrush(t.Name) });
+        if (StatusNav.Count == 0)
+        {
+            StatusNav.Add(new NavEntry(NavKind.All));
+            StatusNav.Add(new NavEntry(NavKind.Issues));
+            StatusNav.Add(new NavEntry(NavKind.UpstreamUpdates));
+        }
+        TagNav.Clear();
+        TagNav.Add(new NavEntry(NavKind.AllTags));
+        foreach (var t in Config.Tags) TagNav.Add(new NavEntry(NavKind.Tag, t.Name) { Brush = TagBrush(t.Name) });
+        TagNav.Add(new NavEntry(NavKind.Untagged) { Brush = Palette.Neutral });
+        SelectedStatus = StatusNav.FirstOrDefault(n => n.Key == statusKey) ?? StatusNav[0];
+        SelectedTag = TagNav.FirstOrDefault(n => n.Key == tagKey) ?? TagNav[0];
         UpdateNavCounts();
-        SelectedNav = Nav.FirstOrDefault(n => n.Key == selectedKey) ?? Nav[0];
         _loading = wasLoading;
     }
 
+    /// <summary>Status counts follow the chosen tag, tag counts follow the chosen status.</summary>
     private void UpdateNavCounts()
     {
-        foreach (var n in Nav)
+        foreach (var n in StatusNav.Concat(TagNav))
         {
             n.Title = n.Kind switch
             {
                 NavKind.All => Loc.Get("NavAll"),
                 NavKind.Issues => Loc.Get("NavIssues"),
+                NavKind.UpstreamUpdates => Loc.Get("NavUpstream"),
+                NavKind.AllTags => Loc.Get("NavAllTags"),
                 NavKind.Untagged => Loc.Get("NavUntagged"),
-                NavKind.Header => Loc.Get("NavTags"),
                 _ => n.TagName ?? "",
             };
-            if (n.Kind == NavKind.Header) continue;
-            var trees = _top.Where(t => NavMatches(t, n)).ToList();
+            var other = n.IsTagFilter ? SelectedStatus : SelectedTag;
+            var trees = _top.Where(t => NavMatches(t, n) && NavMatches(t, other)).ToList();
             n.Count = trees.Count;
-            n.Issues = n.Kind == NavKind.Issues ? 0 : trees.Count(t => t.SubtreeHasIssue);
+            n.Issues = n.Kind == NavKind.Issues || other?.Kind == NavKind.Issues ? 0 : trees.Count(t => t.SubtreeHasIssue);
         }
+    }
+
+    [RelayCommand]
+    private void NewTag()
+    {
+        var dialog = new Views.NewTagWindow(this) { Owner = Application.Current.MainWindow };
+        if (dialog.ShowDialog() != true) return;
+        Config.Tags.Add(new TagDefinition { Name = dialog.TagName, Color = dialog.TagColor });
+        EnsureTagDefinitions();
+        SaveConfig();
+        _groups.Clear();
+        BuildNav();
+        RebuildRows();
     }
 
     // ================================================================ detail, summary, banner
@@ -708,7 +845,12 @@ public sealed partial class MainViewModel : ObservableObject
     public void ShowBanner(InfoBarSeverity severity, string message)
     {
         BannerSeverity = severity;
-        BannerTitle = Loc.Get(severity == InfoBarSeverity.Error ? "BannerError" : "BannerWarning");
+        BannerTitle = Loc.Get(severity switch
+        {
+            InfoBarSeverity.Error => "BannerError",
+            InfoBarSeverity.Warning => "BannerWarning",
+            _ => "BannerInfo",
+        });
         BannerMessage = message;
         BannerOpen = true;
     }

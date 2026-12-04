@@ -37,6 +37,8 @@
 | `remoteCheckIntervalMinutes` | 0 | 定时远端检查，0 = 只手动 |
 | `remoteTimeoutSeconds` | 20 | 单次 `ls-remote` 超时 |
 | `roots` | 空 | 白名单：扫描根（`path`、`enabled`、`recursive`、`maxDepth`=6、`tags`） |
+| `repositories` | 空 | 白名单：直接添加的仓库（`path`、`submodules`=false），不经扫描直接显示 |
+| `hiddenRepos` | 空 | 已从列表移除的仓库路径；它们以及扫描到的下层仓库都不显示 |
 | `excludes` | node_modules 等 | 黑名单 glob |
 | `tags` | 空 | 标签定义（名称、颜色） |
 | `repos` | 空 | 按仓库路径的设置：`tags`、`pushScope`、`pushRemote`、`branchTargets`、`skipPushCheck`；空条目保存时自动删除 |
@@ -56,6 +58,16 @@
 
 类型判定：父仓库 `.gitmodules` 中列出的路径为 Submodule，否则为 Nested；没有父仓库的为 Repository。
 
+直接添加的仓库（`repositories`）：
+
+- 文件夹本身必须是仓库，不存在或不是仓库时报告 `Repository not found: <路径>`。
+- 不受排除规则影响；不进入其内部找嵌套仓库；`submodules` 开启时按 `.gitmodules` 逐层加入已检出的子模块。linked worktree 照常挂上。
+- 已被扫描根找到的仍属于那个扫描根（继承其标签）；只由直接添加得到的条目 `RootPath` 为空。`RepoEntry.Added` 标记是否在直接添加清单中。
+
+已移除的仓库（`hiddenRepos`）：路径等于或位于其下的条目都去掉（worktree 也按路径判断），直接添加的仓库除外。
+
+`RebuildAsync(config, current)`：不遍历磁盘，以当前列表中由扫描根找到的条目为基础，重新应用直接添加和已移除清单、建树、挂 worktree。界面添加或移除仓库时用它；与完整扫描结果一致（有测试覆盖）。
+
 排除规则语法：不含 `/` 的模式匹配任意位置的文件夹名（如 `node_modules`、`*.cache`）；含 `/` 的模式匹配完整路径（如 `D:/Sample/old`、`**/build/out`、`E:/Backup/*`）；不区分大小写，`*` 不跨目录，`**` 跨目录，`#` 开头为注释。
 
 ### 本地检查（InspectAsync，不联网）
@@ -65,7 +77,7 @@
    - 子模块内部的改动由子模块自己报告；父仓库只报告子模块指向的提交变化。
    - linked worktree 不统计 stash（与主仓库共享）。
    - 统计暂存、未暂存、未跟踪、冲突、stash；记录前 300 个改动文件。
-3. 推送判断（仓库设置 `skipPushCheck` 时跳过）：一次 `for-each-ref` 取全部本地分支与远端跟踪分支，一次 `git config --get-regexp` 取远端列表与推送配置。
+3. 推送判断（仓库设置 `skipPushCheck` 时照常比较，只把 `PushIgnored` 置为 true，不报告未推送）：一次 `for-each-ref` 取全部本地分支与远端跟踪分支，一次 `git config --get-regexp` 取远端列表与推送配置。
 4. 检查范围：`AllBranches` 或 `CurrentBranch`（仓库设置优先于全局）；linked worktree 只检查自己当前的分支。
 5. 每个分支的推送目标，先命中先用：
    1. RepoRadar 中该分支的设置（`branchTargets`）
@@ -80,7 +92,8 @@
 8. 上次远端检查的结果在分支提交号与目标都没变时保留。
 
 "未提交" = 暂存 + 未暂存 + 冲突 > 0，或（开启时）未跟踪 > 0、stash > 0，或有进行中的操作。
-"未推送" = 任一分支领先 / 分叉 / 无远端 / 未发布且有独有提交，或远端检查发现本地领先，或游离 HEAD 有独有提交。
+"未推送" = 任一分支领先 / 分叉 / 无远端 / 未发布且有独有提交，或远端检查发现本地领先，或游离 HEAD 有独有提交；`PushIgnored` 时一律不算。
+侧栏"远程更新"（`HasUpstreamUpdates`）= 任一被检查分支的推送目标有本地没有的提交：本地记录的落后数 > 0，或远端检查结果为 RemoteAhead / Diverged / RemoteHasUnknownCommits。不受 `skipPushCheck` 影响。
 
 ### 远端检查（CheckRemoteAsync，只读）
 
@@ -104,3 +117,5 @@
 | 任务 | 简介 |
 |---|---|
 | [001-20261204-核心库首版](core/001-20261204-核心库首版.md) | 配置、发现、本地状态、推送判断、远端检查、fetch，以及 21 个测试 |
+| [ui/002-20261205-直接添加仓库](ui/002-20261205-直接添加仓库.md) | （跨模块）`repositories`、`hiddenRepos`、`RebuildAsync` |
+| [ui/003-20261205-侧栏筛选与上游更新](ui/003-20261205-侧栏筛选与上游更新.md) | （跨模块）`HasUpstreamUpdates`；`skipPushCheck` 改为只不报告未推送 |

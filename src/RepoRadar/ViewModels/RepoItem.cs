@@ -74,6 +74,7 @@ public sealed partial class RepoItem : ObservableObject
     public bool HasUncommitted { get; private set; }
     public bool HasUnpushed { get; private set; }
     public bool HasRemoteUpdates { get; private set; }
+    public bool HasUpstreamUpdates { get; private set; }
     public bool HasError { get; private set; }
     public bool HasIssue => HasUncommitted || HasUnpushed || HasError;
 
@@ -100,6 +101,8 @@ public sealed partial class RepoItem : ObservableObject
     }
 
     public bool SubtreeHasIssue => HasIssue || Children.Any(c => c.SubtreeHasIssue);
+
+    public bool SubtreeHasUpstreamUpdates => HasUpstreamUpdates || Children.Any(c => c.SubtreeHasUpstreamUpdates);
 
     /// <summary>Tags of this node and every node below it (a tree is grouped by all of them).</summary>
     public IEnumerable<string> SubtreeTagNames => TagNames.Concat(Children.SelectMany(c => c.SubtreeTagNames));
@@ -132,6 +135,7 @@ public sealed partial class RepoItem : ObservableObject
         HasUncommitted = s?.HasUncommitted(cfg.CountUntracked, cfg.CountStash) == true;
         HasUnpushed = s?.HasUnpushed == true;
         HasRemoteUpdates = s?.RemoteHasUpdates == true;
+        HasUpstreamUpdates = s?.HasUpstreamUpdates == true;
         OperationText = s is null || s.Operation == RepoOperation.None ? null : Loc.Get("Op" + s.Operation);
 
         if (s is null)
@@ -180,19 +184,16 @@ public sealed partial class RepoItem : ObservableObject
 
     private static void BuildPushChips(RepoStatus s, bool skipped, List<Chip> push)
     {
-        if (skipped)
-        {
-            push.Add(new Chip(Loc.Get("ChipPushSkipped"), ChipKind.Neutral));
-            return;
-        }
+        // With push checking off, unpushed commits are not shown, but upstream updates still are.
+        if (skipped) push.Add(new Chip(Loc.Get("ChipPushSkipped"), ChipKind.Neutral));
         if (!s.PushChecked) return;
 
-        if (s.DetachedOrphanCommits > 0)
+        if (!skipped && s.DetachedOrphanCommits > 0)
             push.Add(new Chip(Loc.F("ChipOrphan", s.DetachedOrphanCommits), ChipKind.Info, Loc.Get("TipOrphan")));
 
         if (s.Remotes.Count == 0 && s.Branches.Count > 0)
         {
-            push.Add(new Chip(Loc.Get("ChipNoRemote"), ChipKind.Info, Loc.Get("TipNoRemote")));
+            if (!skipped) push.Add(new Chip(Loc.Get("ChipNoRemote"), ChipKind.Info, Loc.Get("TipNoRemote")));
             return;
         }
 
@@ -202,15 +203,18 @@ public sealed partial class RepoItem : ObservableObject
             var ahead = current.RemoteState is RemoteCheckState.LocalAhead or RemoteCheckState.Diverged
                 ? current.RemoteAhead ?? current.Ahead
                 : current.Ahead;
-            if (current.State == BranchSyncState.Unpublished && current.Ahead > 0)
-                push.Add(new Chip(Loc.F("ChipUnpublished", current.Ahead), ChipKind.Info, Tip(current)));
-            else if (current.HasUnpushed || current.RemoteSaysUnpushed)
-                push.Add(new Chip($"↑{ahead}", ChipKind.Info, Tip(current)));
+            if (!skipped)
+            {
+                if (current.State == BranchSyncState.Unpublished && current.Ahead > 0)
+                    push.Add(new Chip(Loc.F("ChipUnpublished", current.Ahead), ChipKind.Info, Tip(current)));
+                else if (current.HasUnpushed || current.RemoteSaysUnpushed)
+                    push.Add(new Chip($"↑{ahead}", ChipKind.Info, Tip(current)));
+            }
             if (current.Behind > 0)
                 push.Add(new Chip($"↓{current.Behind}", ChipKind.Neutral, Tip(current)));
         }
 
-        var others = s.Branches.Where(b => !b.IsCurrent && (b.HasUnpushed || b.RemoteSaysUnpushed)).ToList();
+        var others = skipped ? [] : s.Branches.Where(b => !b.IsCurrent && (b.HasUnpushed || b.RemoteSaysUnpushed)).ToList();
         if (others.Count > 0)
             push.Add(new Chip(Loc.F("ChipOtherBranches", others.Count), ChipKind.Info,
                 string.Join("\n", others.Select(b => $"{b.Name}: ↑{b.Ahead}  → {b.Target ?? Loc.Get("AnyRemote")}"))));

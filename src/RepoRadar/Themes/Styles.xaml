@@ -204,10 +204,6 @@
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
                             <Setter TargetName="Pill" Property="Visibility" Value="Visible" />
                         </Trigger>
-                        <DataTrigger Binding="{Binding IsHeader}" Value="True">
-                            <Setter Property="IsEnabled" Value="False" />
-                            <Setter TargetName="Bd" Property="Background" Value="Transparent" />
-                        </DataTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>

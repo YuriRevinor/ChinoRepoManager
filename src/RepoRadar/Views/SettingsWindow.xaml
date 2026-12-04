@@ -162,6 +162,64 @@
                 </DockPanel>
             </TabItem>
 
+            <!-- Added and removed repositories -->
+            <TabItem Header="{l:T TabRepos}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="4,12,12,12">
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="{l:T AddedReposTitle}" Style="{StaticResource SectionTitle}" />
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10" Text="{l:T AddedReposHint}" />
+                                <ui:Button HorizontalAlignment="Left" Margin="0,0,0,10" Appearance="Primary"
+                                           Icon="{ui:SymbolIcon AddSquare24}" Content="{l:T AddReposButton}"
+                                           Command="{Binding AddAddedReposCommand}" />
+                                <TextBlock Style="{StaticResource Hint}" Text="{l:T NoAddedRepos}"
+                                           Visibility="{Binding AddedRepos.Count, Converter={StaticResource VisibleIfNot}}" />
+                                <ItemsControl ItemsSource="{Binding AddedRepos}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:AddedRepoEdit}">
+                                            <DockPanel Margin="0,0,0,6">
+                                                <ui:Button DockPanel.Dock="Right" Margin="10,0,0,0" Icon="{ui:SymbolIcon Delete24}"
+                                                           ToolTip="{l:T Remove}"
+                                                           Command="{Binding DataContext.RemoveAddedRepoCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                           CommandParameter="{Binding}" />
+                                                <ui:ToggleSwitch DockPanel.Dock="Right" Margin="10,0,0,0" IsChecked="{Binding Submodules}"
+                                                                 Content="{l:T ShowSubmodules}" />
+                                                <TextBlock Text="{Binding Path}" VerticalAlignment="Center" FontFamily="{StaticResource MonoFont}"
+                                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}" />
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}" Margin="0,10,0,0">
+                            <StackPanel>
+                                <TextBlock Text="{l:T HiddenReposTitle}" Style="{StaticResource SectionTitle}" />
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10" Text="{l:T HiddenReposHint}" />
+                                <TextBlock Style="{StaticResource Hint}" Text="{l:T NoHiddenRepos}"
+                                           Visibility="{Binding HiddenRepos.Count, Converter={StaticResource VisibleIfNot}}" />
+                                <ItemsControl ItemsSource="{Binding HiddenRepos}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,0,0,6">
+                                                <ui:Button DockPanel.Dock="Right" Margin="10,0,0,0" Icon="{ui:SymbolIcon ArrowUndo24}"
+                                                           Content="{l:T Restore}"
+                                                           Command="{Binding DataContext.RestoreHiddenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                           CommandParameter="{Binding}" />
+                                                <TextBlock Text="{Binding}" VerticalAlignment="Center" FontFamily="{StaticResource MonoFont}"
+                                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding}" />
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
             <!-- Excludes -->
             <TabItem Header="{l:T TabExcludes}">
                 <DockPanel Margin="4,12,12,12">

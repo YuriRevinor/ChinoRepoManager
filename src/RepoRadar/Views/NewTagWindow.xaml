@@ -1,0 +1,53 @@
+<ui:FluentWindow x:Class="RepoRadar.Views.NewTagWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 xmlns:l="clr-namespace:RepoRadar.Localization"
+                 Title="{l:T NewTagTitle}" Icon="/Assets/RepoRadar.ico"
+                 Width="400" SizeToContent="Height" ResizeMode="NoResize"
+                 ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowCornerPreference="Round"
+                 WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <StackPanel>
+        <ui:TitleBar Title="{l:T NewTagTitle}" ShowMaximize="False" ShowMinimize="False" />
+        <StackPanel Margin="20,8,20,20">
+            <TextBlock Text="{l:T TagName}" />
+            <ui:TextBox x:Name="NameBox" Margin="0,4,0,0" TextChanged="OnNameChanged" />
+            <TextBlock Text="{l:T TagColor}" Margin="0,12,0,0" />
+            <ItemsControl x:Name="Swatches" Margin="0,6,0,0">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <RadioButton GroupName="TagColor" Margin="0,0,6,6" Cursor="Hand" Tag="{Binding}"
+                                     Checked="OnColorChecked">
+                            <RadioButton.Template>
+                                <ControlTemplate TargetType="RadioButton">
+                                    <Border x:Name="Ring" Width="26" Height="26" CornerRadius="13" BorderThickness="2"
+                                            BorderBrush="Transparent" Padding="2">
+                                        <Ellipse Fill="{Binding Converter={StaticResource HexToBrush}}" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter TargetName="Ring" Property="BorderBrush"
+                                                    Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </RadioButton.Template>
+                        </RadioButton>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock x:Name="ErrorText" Margin="0,4,0,0" Foreground="{StaticResource DangerBrush}" TextWrapping="Wrap"
+                       Visibility="Collapsed" />
+            <StackPanel Margin="0,14,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
+                <ui:Button x:Name="CreateButton" Appearance="Primary" Content="{l:T Create}" MinWidth="88"
+                           IsDefault="True" IsEnabled="False" Click="OnCreate" />
+                <ui:Button Margin="8,0,0,0" Content="{l:T Cancel}" MinWidth="88" IsCancel="True" />
+            </StackPanel>
+        </StackPanel>
+    </StackPanel>
+</ui:FluentWindow>

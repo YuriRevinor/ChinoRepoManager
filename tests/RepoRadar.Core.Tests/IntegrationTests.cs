@@ -195,7 +195,42 @@ public sealed class IntegrationTests : IDisposable
         var skipped = await inspector.InspectAsync(entry, new InspectOptions { Settings = new RepoSettings { SkipPushCheck = true } },
             null, CancellationToken.None);
         Assert.False(skipped.HasUnpushed);
-        Assert.Empty(skipped.Branches);
+        Assert.True(skipped.PushIgnored);
+        Assert.Single(skipped.Branches); // still compared, for upstream updates
+    }
+
+    [Fact]
+    public async Task Upstream_updates_show_even_when_push_is_ignored()
+    {
+        var remote = Path.Combine(_tmp, "up.git");
+        Directory.CreateDirectory(remote);
+        await Git(remote, "init", "--bare", "-b", "main");
+        var author = await NewRepo(Path.Combine(_tmp, "author"));
+        await Git(author, "remote", "add", "origin", remote);
+        await Git(author, "push", "-u", "origin", "main");
+
+        var mirror = Path.Combine(_tmp, "mirror");
+        await Git(_tmp, "clone", remote, mirror);
+        await Commit(author, "new.txt", "upstream work");
+        await Git(author, "push", "origin", "main");
+
+        var entry = new RepoEntry { Path = mirror };
+        var inspector = new RepoInspector(_git);
+        var options = new InspectOptions { Settings = new RepoSettings { SkipPushCheck = true } };
+
+        // before fetch only the live check knows
+        var s = await inspector.InspectAsync(entry, options, null, CancellationToken.None);
+        Assert.False(s.HasUpstreamUpdates);
+        await inspector.CheckRemoteAsync(entry, s, TimeSpan.FromSeconds(20), CancellationToken.None);
+        Assert.True(s.HasUpstreamUpdates);
+        Assert.False(s.HasUnpushed);
+
+        // after fetch the local remote-tracking branch is ahead
+        await Git(mirror, "fetch", "origin");
+        s = await inspector.InspectAsync(entry, options, null, CancellationToken.None);
+        Assert.Equal(1, Assert.Single(s.Branches).Behind);
+        Assert.True(s.HasUpstreamUpdates);
+        Assert.False(s.HasUnpushed);
     }
 
     [Fact]
@@ -219,7 +254,13 @@ public sealed class IntegrationTests : IDisposable
     public void Config_roundtrip_is_portable_and_atomic()
     {
         JsonStore.AppDirectory = _tmp;
-        var cfg = new AppConfig { Language = "en-US", Roots = [new ScanRoot { Path = @"E:\code", Tags = ["work"] }] };
+        var cfg = new AppConfig
+        {
+            Language = "en-US",
+            Roots = [new ScanRoot { Path = @"E:\code", Tags = ["work"] }],
+            Repositories = [new AddedRepo { Path = @"d:\misc\tool\", Submodules = true }, new AddedRepo { Path = @"D:\misc\tool" }],
+            HiddenRepos = [@"E:\code\old\", @"e:\code\old"],
+        };
         cfg.GetOrAddRepo(@"e:\code\app\").Tags.Add("work");
         cfg.GetOrAddRepo(@"E:\code\empty");
         JsonStore.SaveConfig(cfg);
@@ -231,5 +272,82 @@ public sealed class IntegrationTests : IDisposable
         Assert.Equal("en-US", loaded.Language);
         Assert.Single(loaded.Repos); // the empty entry was dropped
         Assert.NotNull(loaded.FindRepo(@"E:\CODE\app"));
+        var added = Assert.Single(loaded.Repositories); // normalised and de-duplicated
+        Assert.Equal(@"D:\misc\tool", added.Path);
+        Assert.True(added.Submodules);
+        Assert.Equal(new[] { @"E:\code\old" }, loaded.HiddenRepos);
+        Assert.True(loaded.IsHidden(@"e:\CODE\old\"));
+    }
+
+    [Fact]
+    public async Task Added_and_hidden_repositories()
+    {
+        var work = Path.Combine(_tmp, "work");
+        var a = await NewRepo(Path.Combine(work, "a"));
+        var aInner = await NewRepo(Path.Combine(a, "inner"));          // nested, found by the recursive root
+        var b = await NewRepo(Path.Combine(work, "b"));
+        var excluded = await NewRepo(Path.Combine(work, "node_modules", "pkg"));
+
+        var lone = await NewRepo(Path.Combine(_tmp, "elsewhere", "lone"));
+        var loneNested = await NewRepo(Path.Combine(lone, "nested"));  // never shown: added repos are not walked
+        var subSrc = await NewRepo(Path.Combine(_tmp, "subsrc"));
+        await Git(lone, "-c", "protocol.file.allow=always", "submodule", "add", subSrc, "mods/sub");
+        await Git(lone, "commit", "--no-verify", "-m", "add submodule");
+        var loneSub = Path.Combine(lone, "mods", "sub");
+        var loneWt = Path.Combine(_tmp, "elsewhere", "lone-wt");
+        await Git(lone, "worktree", "add", loneWt, "-b", "wt");
+
+        var config = new AppConfig
+        {
+            Roots = [new ScanRoot { Path = work, Recursive = true }],
+            Repositories = [new AddedRepo { Path = lone }, new AddedRepo { Path = excluded }],
+        };
+        config.Normalize();
+        var discovery = new RepoDiscovery(_git);
+
+        // ---------------- added repositories: outside any root, not walked, not excluded
+        var first = await discovery.DiscoverAsync(config, CancellationToken.None);
+        var byPath = first.Repos.ToDictionary(r => r.Path, StringComparer.OrdinalIgnoreCase);
+        Assert.Empty(first.Problems);
+        Assert.Equal(
+            new[] { a, aInner, b, excluded, lone, loneWt }.Order(StringComparer.OrdinalIgnoreCase),
+            first.Repos.Select(r => r.Path).Order(StringComparer.OrdinalIgnoreCase));
+        Assert.True(byPath[lone].Added);
+        Assert.Equal("", byPath[lone].RootPath);
+        Assert.False(byPath[a].Added);
+        Assert.Equal(lone, byPath[loneWt].ParentPath);
+        Assert.DoesNotContain(loneNested, byPath.Keys);
+        Assert.DoesNotContain(loneSub, byPath.Keys);
+
+        // ---------------- submodules on request
+        config.Repositories[0].Submodules = true;
+        var withSubs = await discovery.RebuildAsync(config, first.Repos, CancellationToken.None);
+        var sub = Assert.Single(withSubs.Repos, r => PathUtil.Same(r.Path, loneSub));
+        Assert.Equal(RepoKind.Submodule, sub.Kind);
+        Assert.Equal(lone, sub.ParentPath);
+
+        // ---------------- hiding: the subtree goes, an added repository below it stays
+        config.Repositories.Add(new AddedRepo { Path = aInner });
+        config.HiddenRepos = [a, loneWt];
+        config.Normalize();
+        var hidden = await discovery.RebuildAsync(config, withSubs.Repos, CancellationToken.None);
+        var hiddenPaths = hidden.Repos.Select(r => r.Path).ToList();
+        Assert.DoesNotContain(a, hiddenPaths);
+        Assert.DoesNotContain(loneWt, hiddenPaths);
+        var inner = Assert.Single(hidden.Repos, r => PathUtil.Same(r.Path, aInner));
+        Assert.Null(inner.ParentPath);
+        Assert.Equal(RepoKind.Repository, inner.Kind);
+        Assert.Contains(b, hiddenPaths);
+
+        // a full scan agrees with the rebuild
+        var rescan = await discovery.DiscoverAsync(config, CancellationToken.None);
+        Assert.Equal(
+            hiddenPaths.Order(StringComparer.OrdinalIgnoreCase),
+            rescan.Repos.Select(r => r.Path).Order(StringComparer.OrdinalIgnoreCase));
+
+        // ---------------- a missing added repository is reported
+        config.Repositories.Add(new AddedRepo { Path = Path.Combine(_tmp, "gone") });
+        var missing = await discovery.RebuildAsync(config, rescan.Repos, CancellationToken.None);
+        Assert.Contains(missing.Problems, p => p.StartsWith("Repository not found: ", StringComparison.Ordinal));
     }
 }

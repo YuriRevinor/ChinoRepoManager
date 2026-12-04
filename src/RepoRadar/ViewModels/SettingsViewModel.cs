@@ -63,6 +63,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
         foreach (var t in config.Tags)
             Tags.Add(new TagEdit { Name = t.Name, Color = t.Color, OriginalName = t.Name });
+        foreach (var r in config.Repositories)
+            AddedRepos.Add(new AddedRepoEdit { Path = r.Path, Submodules = r.Submodules });
+        foreach (var h in config.HiddenRepos) HiddenRepos.Add(h);
 
         DetectedGit = GitInstall.Locate(null)?.DisplayPath ?? Loc.Get("NotFound");
         DetectedGitExtensions = ExternalTools.LocateGitExtensions(null) ?? Loc.Get("NotFound");
@@ -93,6 +96,42 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public ObservableCollection<RootEdit> Roots { get; } = [];
     public ObservableCollection<TagEdit> Tags { get; } = [];
+    public ObservableCollection<AddedRepoEdit> AddedRepos { get; } = [];
+    public ObservableCollection<string> HiddenRepos { get; } = [];
+
+    [RelayCommand]
+    private void AddAddedRepos()
+    {
+        var dialog = new OpenFolderDialog { Multiselect = true, Title = Loc.Get("PickRepos") };
+        if (dialog.ShowDialog() != true) return;
+        var rejected = new List<string>();
+        foreach (var folder in dialog.FolderNames)
+        {
+            if (!MainViewModel.IsRepoRoot(folder))
+            {
+                rejected.Add(folder);
+                continue;
+            }
+            var path = RepoRadar.Core.PathUtil.Normalize(folder);
+            var hidden = HiddenRepos.FirstOrDefault(h => RepoRadar.Core.PathUtil.Same(h, path));
+            if (hidden is not null) HiddenRepos.Remove(hidden);
+            if (!AddedRepos.Any(r => RepoRadar.Core.PathUtil.Same(r.Path, path)))
+                AddedRepos.Add(new AddedRepoEdit { Path = path });
+        }
+        Error = rejected.Count > 0 ? Loc.F("NotRepoRoot", string.Join("\n", rejected)) : null;
+    }
+
+    [RelayCommand]
+    private void RemoveAddedRepo(AddedRepoEdit? repo)
+    {
+        if (repo is not null) AddedRepos.Remove(repo);
+    }
+
+    [RelayCommand]
+    private void RestoreHidden(string? path)
+    {
+        if (path is not null) HiddenRepos.Remove(path);
+    }
 
     [RelayCommand]
     private void AddRoot()
@@ -187,8 +226,13 @@ public sealed partial class SettingsViewModel : ObservableObject
             .Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             .ToList();
 
+        var newAdded = AddedRepos.Select(r => new AddedRepo { Path = r.Path, Submodules = r.Submodules }).ToList();
+        var newHidden = HiddenRepos.ToList();
+
         rescan = !Same(_config.Roots, newRoots) || !_config.Excludes.SequenceEqual(newExcludes) ||
-                 _config.CountUntracked != CountUntracked || _config.PushScope != PushScope.Value;
+                 _config.CountUntracked != CountUntracked || _config.PushScope != PushScope.Value ||
+                 !newAdded.Select(r => (r.Path, r.Submodules)).SequenceEqual(_config.Repositories.Select(r => (r.Path, r.Submodules))) ||
+                 !newHidden.SequenceEqual(_config.HiddenRepos);
         gitChanged = (_config.GitPath ?? "") != GitPath.Trim();
 
         // Renamed tags follow into every repository and root; deleted tags disappear everywhere.
@@ -226,6 +270,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         _config.RemoteTimeoutSeconds = (int)Math.Clamp(RemoteTimeout ?? 20, 3, 600);
         _config.Roots = newRoots;
         _config.Excludes = newExcludes;
+        _config.Repositories = newAdded;
+        _config.HiddenRepos = newHidden;
         _config.Tags = Tags.Select(t => new TagDefinition { Name = t.Name.Trim(), Color = t.Color }).ToList();
         return true;
     }
@@ -248,6 +294,12 @@ public sealed partial class RootEdit : ObservableObject
     [ObservableProperty] private bool _recursive = true;
     [ObservableProperty] private double? _maxDepth = 6;
     [ObservableProperty] private string _tagsText = "";
+}
+
+public sealed partial class AddedRepoEdit : ObservableObject
+{
+    [ObservableProperty] private string _path = "";
+    [ObservableProperty] private bool _submodules;
 }
 
 public sealed partial class TagEdit : ObservableObject

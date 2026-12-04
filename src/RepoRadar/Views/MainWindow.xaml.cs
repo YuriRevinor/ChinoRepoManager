@@ -21,7 +21,24 @@ public partial class MainWindow
         ThemeService.Attach(this);
         RestoreLayout();
         PreviewKeyDown += OnPreviewKeyDown;
+        // Preview events, so the search box does not take dropped folders as text.
+        PreviewDragOver += OnDragOver;
+        PreviewDragEnter += OnDragOver;
+        PreviewDrop += OnDrop;
         Closing += OnClosing;
+    }
+
+    private void OnDragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) && _vm.IsIdle ? DragDropEffects.Link : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private async void OnDrop(object sender, DragEventArgs e)
+    {
+        e.Handled = true;
+        if (e.Data.GetData(DataFormats.FileDrop) is not string[] paths || paths.Length == 0) return;
+        await _vm.AddReposAsync(paths);
     }
 
     private void RestoreLayout()

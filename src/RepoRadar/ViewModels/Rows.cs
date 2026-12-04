@@ -32,13 +32,18 @@ public sealed partial class TagGroup(string key, string? tagName, string title, 
     private bool _isExpanded = true;
 }
 
+/// <summary>Side bar entries. The status filters and the tag filters are two lists, combined with AND.</summary>
 public enum NavKind
 {
+    // status
     All,
     Issues,
-    Untagged,
-    Header,
+    UpstreamUpdates,
+
+    // tags
+    AllTags,
     Tag,
+    Untagged,
 }
 
 /// <summary>An entry of the left side bar.</summary>
@@ -47,8 +52,8 @@ public sealed partial class NavEntry(NavKind kind, string? tagName = null) : Obs
     public NavKind Kind { get; } = kind;
     public string? TagName { get; } = tagName;
     public string Key => Kind == NavKind.Tag ? "tag:" + TagName : Kind.ToString();
-    public bool IsHeader => Kind == NavKind.Header;
     public bool IsTag => Kind == NavKind.Tag;
+    public bool IsTagFilter => Kind is NavKind.AllTags or NavKind.Tag or NavKind.Untagged;
 
     [ObservableProperty]
     private string _title = "";

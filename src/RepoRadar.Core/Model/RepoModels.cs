@@ -20,8 +20,11 @@ public sealed class RepoEntry
     public RepoKind Kind { get; set; }
     public string? ParentPath { get; set; }
 
-    /// <summary>The scan root that found it (tags of the root are inherited).</summary>
+    /// <summary>The scan root that found it (tags of the root are inherited); empty when no root did.</summary>
     public string RootPath { get; set; } = "";
+
+    /// <summary>On the list of repositories added one by one.</summary>
+    public bool Added { get; set; }
 
     public override string ToString() => $"{Kind} {Path}";
 }
@@ -114,6 +117,9 @@ public sealed class BranchStatus
     public bool RemoteHasUpdates =>
         RemoteState is RemoteCheckState.RemoteAhead or RemoteCheckState.Diverged
             or RemoteCheckState.RemoteHasUnknownCommits;
+
+    /// <summary>The push target has commits this branch lacks: known locally (behind) or from the live check.</summary>
+    public bool HasUpstreamUpdates => Behind > 0 || RemoteHasUpdates;
 }
 
 public sealed record FileChange(string Code, string Path);
@@ -143,6 +149,9 @@ public sealed class RepoStatus
     public int DetachedOrphanCommits { get; set; }
 
     public bool PushChecked { get; set; }
+
+    /// <summary>Branches were compared, but unpushed commits are not reported (the repository's setting).</summary>
+    public bool PushIgnored { get; set; }
     public List<string> Remotes { get; set; } = [];
     public List<BranchStatus> Branches { get; set; } = [];
 
@@ -159,7 +168,11 @@ public sealed class RepoStatus
         Operation != RepoOperation.None;
 
     public bool HasUnpushed =>
-        PushChecked && (Branches.Any(b => b.HasUnpushed || b.RemoteSaysUnpushed) || DetachedOrphanCommits > 0);
+        PushChecked && !PushIgnored &&
+        (Branches.Any(b => b.HasUnpushed || b.RemoteSaysUnpushed) || DetachedOrphanCommits > 0);
 
     public bool RemoteHasUpdates => Branches.Any(b => b.RemoteHasUpdates);
+
+    /// <summary>A checked branch's push target (usually its upstream) has commits to pull.</summary>
+    public bool HasUpstreamUpdates => PushChecked && Branches.Any(b => b.HasUpstreamUpdates);
 }

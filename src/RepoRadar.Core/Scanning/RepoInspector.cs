@@ -67,11 +67,10 @@ public sealed class RepoInspector(GitRunner git)
             }
             StatusParser.Parse(status.StdOut, s);
 
-            if (options.Settings?.SkipPushCheck != true)
-            {
-                await AnalyzePushAsync(entry, s, options, ct).ConfigureAwait(false);
-                CarryOverRemote(previous, s);
-            }
+            // Branches are compared even when unpushed commits are not reported: upstream updates still matter.
+            await AnalyzePushAsync(entry, s, options, ct).ConfigureAwait(false);
+            CarryOverRemote(previous, s);
+            s.PushIgnored = options.Settings?.SkipPushCheck == true;
         }
         catch (OperationCanceledException) { throw; }
         catch (Exception ex)

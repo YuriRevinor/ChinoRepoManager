@@ -66,11 +66,78 @@ public sealed class RepoDiscovery(GitRunner git)
             }
         }, ct).ConfigureAwait(false);
 
+        var list = await AssembleAsync(found, config, problems, ct).ConfigureAwait(false);
+        return new DiscoveryResult { Repos = list, Problems = [.. problems], Elapsed = sw.Elapsed };
+    }
+
+    /// <summary>
+    /// Rebuilds the list without walking the disk: repositories the roots found last time are kept,
+    /// the added list and the hidden list are applied again. Used after adding or removing one repository.
+    /// </summary>
+    public async Task<DiscoveryResult> RebuildAsync(AppConfig config, IEnumerable<RepoEntry> current, CancellationToken ct)
+    {
+        var sw = Stopwatch.StartNew();
+        var found = new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var e in current)
+        {
+            // Worktrees below a main repository come back from git worktree list.
+            if (e.RootPath.Length == 0 || (e.Kind == RepoKind.Worktree && e.ParentPath is not null)) continue;
+            found.TryAdd(e.Path, e.RootPath);
+        }
+        var problems = new ConcurrentBag<string>();
+        var list = await AssembleAsync(found, config, problems, ct).ConfigureAwait(false);
+        return new DiscoveryResult { Repos = list, Problems = [.. problems], Elapsed = sw.Elapsed };
+    }
+
+    /// <summary>Adds the added repositories, drops hidden ones, builds the tree and attaches worktrees.</summary>
+    private async Task<List<RepoEntry>> AssembleAsync(
+        ConcurrentDictionary<string, string> found, AppConfig config, ConcurrentBag<string> problems, CancellationToken ct)
+    {
+        var hidden = config.HiddenRepos;
+        bool IsHidden(string path) => hidden.Any(h => PathUtil.IsUnder(path, h));
+
+        foreach (var key in found.Keys.Where(IsHidden).ToList()) found.TryRemove(key, out _);
+
+        var added = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var repo in config.Repositories)
+        {
+            ct.ThrowIfCancellationRequested();
+            var path = SafeNormalize(repo.Path);
+            if (path.Length == 0 || GitDirInfo.Resolve(path) is null)
+            {
+                problems.Add($"Repository not found: {repo.Path}");
+                continue;
+            }
+            added.Add(path);
+            found.TryAdd(path, "");
+            if (repo.Submodules) AddSubmodules(path, found, added, IsHidden);
+        }
+
         var entries = BuildTree(found);
         await AddWorktreesAsync(entries, found, config.EffectiveParallelism, ct).ConfigureAwait(false);
+        foreach (var e in entries.Values.Where(e => e.Kind == RepoKind.Worktree && IsHidden(e.Path) && !added.Contains(e.Path)).ToList())
+            entries.Remove(e.Path);
+        foreach (var e in entries.Values) e.Added = added.Contains(e.Path);
 
-        var list = entries.Values.OrderBy(e => e.Path, StringComparer.OrdinalIgnoreCase).ToList();
-        return new DiscoveryResult { Repos = list, Problems = [.. problems], Elapsed = sw.Elapsed };
+        return entries.Values.OrderBy(e => e.Path, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>Checked-out submodules of an added repository, level by level.</summary>
+    private static void AddSubmodules(
+        string repo, ConcurrentDictionary<string, string> found, HashSet<string> added, Func<string, bool> isHidden)
+    {
+        var queue = new Queue<string>([repo]);
+        while (queue.Count > 0)
+        {
+            var parent = queue.Dequeue();
+            foreach (var rel in GitDirInfo.ReadSubmodulePaths(parent))
+            {
+                var path = SafeNormalize(Path.Combine(parent, rel));
+                if (path.Length == 0 || !PathUtil.IsUnder(path, parent) || !GitDirInfo.LooksLikeRepo(path)) continue;
+                if (isHidden(path) && !added.Contains(path)) continue;
+                if (found.TryAdd(path, "")) queue.Enqueue(path);
+            }
+        }
     }
 
     private static string SafeNormalize(string path)

@@ -47,8 +47,14 @@ public sealed class AppConfig
     /// <summary>Whitelist: folders to scan, or single repositories.</summary>
     public List<ScanRoot> Roots { get; set; } = [];
 
+    /// <summary>Whitelist: repositories added one by one; shown whether or not a root finds them.</summary>
+    public List<AddedRepo> Repositories { get; set; } = [];
+
     /// <summary>Blacklist: glob patterns for folders that are never scanned.</summary>
     public List<string> Excludes { get; set; } = DefaultExcludes();
+
+    /// <summary>Repositories removed from the list; they and what scanning finds below them stay hidden.</summary>
+    public List<string> HiddenRepos { get; set; } = [];
 
     public List<TagDefinition> Tags { get; set; } = [];
 
@@ -103,9 +109,39 @@ public sealed class AppConfig
         Repos = repos;
         foreach (var r in Roots) r.Tags ??= [];
         Roots.RemoveAll(r => string.IsNullOrWhiteSpace(r.Path));
+        Repositories = (Repositories ?? [])
+            .Where(r => r is not null && !string.IsNullOrWhiteSpace(r.Path))
+            .Select(r => new AddedRepo { Path = SafeNormalize(r.Path), Submodules = r.Submodules })
+            .Where(r => r.Path.Length > 0)
+            .DistinctBy(r => r.Path, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        HiddenRepos = (HiddenRepos ?? [])
+            .Select(SafeNormalize)
+            .Where(p => p.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
         if (RemoteTimeoutSeconds <= 0) RemoteTimeoutSeconds = 20;
         if (MaxParallelism < 0) MaxParallelism = 0;
     }
+
+    public AddedRepo? FindAdded(string path) =>
+        Repositories.FirstOrDefault(r => PathUtil.Same(r.Path, path));
+
+    public bool IsHidden(string path) => HiddenRepos.Any(h => PathUtil.Same(h, path));
+
+    private static string SafeNormalize(string path)
+    {
+        try { return PathUtil.Normalize(path); }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return ""; }
+    }
+}
+
+public sealed class AddedRepo
+{
+    public string Path { get; set; } = "";
+
+    /// <summary>Also show the repository's checked-out submodules (found through .gitmodules).</summary>
+    public bool Submodules { get; set; }
 }
 
 public sealed class ScanRoot

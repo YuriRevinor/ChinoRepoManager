@@ -12,7 +12,7 @@
                  Title="RepoRadar" Icon="/Assets/RepoRadar.ico"
                  Width="1440" Height="860" MinWidth="1040" MinHeight="560"
                  ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowCornerPreference="Round"
-                 WindowStartupLocation="CenterScreen">
+                 WindowStartupLocation="CenterScreen" AllowDrop="True">
 
     <ui:FluentWindow.InputBindings>
         <KeyBinding Key="F5" Command="{Binding RefreshCommand}" />
@@ -83,6 +83,10 @@
                         </MenuItem>
                         <MenuItem Header="{l:T MenuCopyPath}" Command="{Binding Item.Owner.CopyPathCommand}" CommandParameter="{Binding Item}">
                             <MenuItem.Icon><ui:SymbolIcon Symbol="Copy24" /></MenuItem.Icon>
+                        </MenuItem>
+                        <Separator />
+                        <MenuItem Header="{l:T MenuRemove}" Command="{Binding Item.Owner.RemoveRepoCommand}" CommandParameter="{Binding Item}">
+                            <MenuItem.Icon><ui:SymbolIcon Symbol="Dismiss24" /></MenuItem.Icon>
                         </MenuItem>
                     </ContextMenu>
                 </Grid.ContextMenu>
@@ -161,7 +165,7 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Ellipse Width="9" Height="9" Margin="2,1,10,0" VerticalAlignment="Center" Fill="{Binding Brush}"
-                         Visibility="{Binding IsTag, Converter={StaticResource VisibleIf}}" />
+                         Visibility="{Binding Brush, Converter={StaticResource VisibleIf}}" />
                 <TextBlock x:Name="Title" Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" />
                 <Border Grid.Column="2" Margin="6,0,0,0" CornerRadius="8" Padding="6,0,6,1" VerticalAlignment="Center"
@@ -172,16 +176,13 @@
                 <TextBlock x:Name="Count" Grid.Column="3" Text="{Binding Count}" Margin="8,0,0,0" VerticalAlignment="Center"
                            Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
             </Grid>
-            <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding IsHeader}" Value="True">
-                    <Setter TargetName="Title" Property="FontSize" Value="11" />
-                    <Setter TargetName="Title" Property="FontWeight" Value="SemiBold" />
-                    <Setter TargetName="Title" Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
-                    <Setter TargetName="Title" Property="Margin" Value="0,10,0,0" />
-                    <Setter TargetName="Count" Property="Visibility" Value="Collapsed" />
-                </DataTrigger>
-            </DataTemplate.Triggers>
         </DataTemplate>
+
+        <ContextMenu x:Key="TagNavMenu" x:Shared="False">
+            <MenuItem Header="{l:T MenuNewTag}" Command="{Binding NewTagCommand}">
+                <MenuItem.Icon><ui:SymbolIcon Symbol="TagMultiple24" /></MenuItem.Icon>
+            </MenuItem>
+        </ContextMenu>
 
         <DataTemplate DataType="{x:Type vm:RepoDetailViewModel}">
             <views:RepoDetailView />
@@ -211,6 +212,9 @@
                 <ui:Button Margin="8,0,0,0" Icon="{ui:SymbolIcon CloudSync24}" Content="{l:T CheckRemote}"
                            Command="{Binding CheckRemoteCommand}" IsEnabled="{Binding IsIdle}"
                            ToolTip="{l:T TipCheckRemote}" />
+                <ui:Button Margin="8,0,0,0" Icon="{ui:SymbolIcon AddSquare24}" Content="{l:T AddRepo}"
+                           Command="{Binding AddReposCommand}" IsEnabled="{Binding IsIdle}"
+                           ToolTip="{l:T TipAddRepo}" />
                 <ui:Button Margin="8,0,0,0" Icon="{ui:SymbolIcon Stop24}" Content="{l:T Stop}"
                            Command="{Binding StopCommand}"
                            Visibility="{Binding IsBusy, Converter={StaticResource VisibleIf}}" />
@@ -241,10 +245,27 @@
             </Grid.ColumnDefinitions>
 
             <!-- side bar -->
-            <ListBox Grid.Column="0" Margin="0,0,12,0" ItemsSource="{Binding Nav}" SelectedItem="{Binding SelectedNav}"
-                     ItemTemplate="{StaticResource NavTemplate}" ItemContainerStyle="{StaticResource NavContainer}"
-                     Background="Transparent" BorderThickness="0"
-                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+            <Grid Grid.Column="0" Margin="0,0,12,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <ListBox ItemsSource="{Binding StatusNav}" SelectedItem="{Binding SelectedStatus}"
+                         ItemTemplate="{StaticResource NavTemplate}" ItemContainerStyle="{StaticResource NavContainer}"
+                         Background="Transparent" BorderThickness="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ScrollViewer.VerticalScrollBarVisibility="Disabled" />
+                <!-- the tag area (heading, list and the empty space below) shares one context menu -->
+                <TextBlock Grid.Row="1" Margin="10,14,0,4" Text="{l:T NavTags}" FontSize="11" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextFillColorTertiaryBrush}" Background="Transparent"
+                           ContextMenu="{StaticResource TagNavMenu}" />
+                <ListBox Grid.Row="2" ItemsSource="{Binding TagNav}" SelectedItem="{Binding SelectedTag}"
+                         ItemTemplate="{StaticResource NavTemplate}" ItemContainerStyle="{StaticResource NavContainer}"
+                         Background="Transparent" BorderThickness="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ContextMenu="{StaticResource TagNavMenu}" />
+            </Grid>
 
             <!-- repository list -->
             <Border Grid.Column="1" Style="{StaticResource Card}" Padding="0">
@@ -285,9 +306,13 @@
                                    Text="{l:T EmptyTitle}" />
                         <TextBlock HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{l:T EmptyHint}" />
-                        <ui:Button Margin="0,16,0,0" HorizontalAlignment="Center" Appearance="Primary"
-                                   Icon="{ui:SymbolIcon FolderAdd24}" Content="{l:T AddRootButton}"
-                                   Click="OnSettingsClick" Visibility="{Binding HasNoRoots, Converter={StaticResource VisibleIf}}" />
+                        <StackPanel Margin="0,16,0,0" Orientation="Horizontal" HorizontalAlignment="Center"
+                                    Visibility="{Binding HasNoSources, Converter={StaticResource VisibleIf}}">
+                            <ui:Button Appearance="Primary" Icon="{ui:SymbolIcon FolderAdd24}" Content="{l:T AddRootButton}"
+                                       Click="OnSettingsClick" />
+                            <ui:Button Margin="8,0,0,0" Icon="{ui:SymbolIcon AddSquare24}" Content="{l:T AddRepo}"
+                                       Command="{Binding AddReposCommand}" />
+                        </StackPanel>
                     </StackPanel>
                 </Grid>
             </Border>
