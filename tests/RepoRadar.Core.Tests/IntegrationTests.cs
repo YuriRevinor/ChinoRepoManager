@@ -200,6 +200,24 @@ public sealed class IntegrationTests : IDisposable
     }
 
     [Fact]
+    public async Task GitHub_pages_come_from_remote_urls_without_credentials()
+    {
+        var repo = await NewRepo(Path.Combine(_tmp, "remotes"));
+        await Git(repo, "remote", "add", "origin", "https://me:ghp_secret@github.com/me/remotes.git");
+        await Git(repo, "remote", "add", "upstream", "git@github.com:them/remotes.git");
+        await Git(repo, "remote", "add", "mirror", "https://gitlab.com/me/remotes.git");
+        await Git(repo, "remote", "set-url", "--push", "upstream", "git@github.com:other/pushonly.git");
+
+        var s = await new RepoInspector(_git).InspectAsync(new RepoEntry { Path = repo }, new InspectOptions(), null, CancellationToken.None);
+
+        Assert.Equal(3, s.Remotes.Count);
+        Assert.Equal(2, s.GitHubPages.Count);
+        Assert.Equal("https://github.com/me/remotes", s.GitHubPages["origin"]);
+        Assert.Equal("https://github.com/them/remotes", s.GitHubPages["upstream"]); // the fetch url, not pushurl
+        Assert.DoesNotContain("ghp_secret", System.Text.Json.JsonSerializer.Serialize(s, JsonStore.Options));
+    }
+
+    [Fact]
     public async Task Ignored_branches_are_listed_but_not_reported()
     {
         var repo = await NewRepo(Path.Combine(_tmp, "branches"));

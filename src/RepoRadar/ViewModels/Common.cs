@@ -17,6 +17,26 @@ public sealed record Chip(string Text, ChipKind Kind, string? Tip = null);
 
 public sealed record TagChip(string Name, Brush Brush, bool Inherited);
 
+/// <summary>The GitHub page of one remote.</summary>
+public sealed record RemotePage(string Name, string Url)
+{
+    /// <summary>
+    /// Splits a repository's pages into origin and the rest. Without origin there is no main page and every
+    /// remote is in the rest.
+    /// </summary>
+    public static (RemotePage? Origin, IReadOnlyList<RemotePage> Others) Split(IReadOnlyDictionary<string, string>? pages)
+    {
+        if (pages is null || pages.Count == 0) return (null, []);
+        RemotePage? origin = pages.TryGetValue("origin", out var url) ? new("origin", url) : null;
+        var others = pages
+            .Where(p => p.Key != "origin")
+            .OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(p => new RemotePage(p.Key, p.Value))
+            .ToList();
+        return (origin, others);
+    }
+}
+
 /// <summary>An entry of a combo box: a value with its display text.</summary>
 public sealed record Option<T>(T Value, string Label)
 {

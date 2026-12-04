@@ -115,6 +115,47 @@ public partial class MainWindow
         }
     }
 
+    private const string RemoteItemTag = "RemotePage";
+
+    /// <summary>
+    /// Puts "open in browser" entries for the clicked repository's GitHub remotes before "Copy path": origin
+    /// as one entry with the other remotes in a sub menu, or, without origin, one entry per remote.
+    /// </summary>
+    private void BuildRemoteItems(ContextMenu menu, RepoItem item)
+    {
+        foreach (var old in menu.Items.OfType<MenuItem>().Where(m => Equals(m.Tag, RemoteItemTag)).ToList())
+            menu.Items.Remove(old);
+        if (menu.Items.OfType<MenuItem>().FirstOrDefault(m => Equals(m.Tag, "CopyPathItem")) is not { } anchor) return;
+
+        var (origin, others) = RemotePage.Split(item.Status?.GitHubPages);
+        var entries = new List<MenuItem>();
+        if (origin is not null)
+        {
+            entries.Add(RemoteItem(Loc.F("MenuOpenRemote", origin.Name), origin));
+            if (others.Count > 0)
+            {
+                var sub = new MenuItem { Header = Loc.Get("MenuOpenOtherRemotes"), Tag = RemoteItemTag, Icon = GlobeIcon() };
+                foreach (var page in others) sub.Items.Add(RemoteItem(page.Name, page));
+                entries.Add(sub);
+            }
+        }
+        else
+        {
+            entries.AddRange(others.Select(p => RemoteItem(Loc.F("MenuOpenRemote", p.Name), p)));
+        }
+
+        var at = menu.Items.IndexOf(anchor);
+        foreach (var entry in entries) menu.Items.Insert(at++, entry);
+    }
+
+    private MenuItem RemoteItem(string header, RemotePage page) => new()
+    {
+        Header = header, Tag = RemoteItemTag, ToolTip = page.Url, Icon = GlobeIcon(),
+        Command = _vm.OpenUrlCommand, CommandParameter = page.Url,
+    };
+
+    private static Wpf.Ui.Controls.SymbolIcon GlobeIcon() => new() { Symbol = Wpf.Ui.Controls.SymbolRegular.Globe24 };
+
     /// <summary>
     /// Rebuilds the "Tags" sub menu of a repository's context menu just before it opens. It acts on every
     /// selected repository when the clicked one is part of the selection, otherwise on the clicked one.
@@ -125,6 +166,7 @@ public partial class MainWindow
         while (owner is not null and not FrameworkElement { ContextMenu: not null })
             owner = owner is Visual ? VisualTreeHelper.GetParent(owner) : LogicalTreeHelper.GetParent(owner);
         if (owner is not FrameworkElement { ContextMenu: { } menu, DataContext: RepoRow { Item: var clicked } }) return;
+        BuildRemoteItems(menu, clicked);
         if (menu.Items.OfType<MenuItem>().FirstOrDefault(m => Equals(m.Tag, "TagsMenu")) is not { } tagsMenu) return;
         if (sender is not ListBox list) return;
 

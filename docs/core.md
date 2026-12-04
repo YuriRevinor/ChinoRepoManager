@@ -14,6 +14,7 @@
 | `PathUtil.cs` | 路径规范化（完整路径、反斜杠、无尾分隔符、盘符大写）与比较 |
 | `Git/GitInstall.cs` | 定位 git.exe |
 | `Git/GitRunner.cs` | 启动 git 进程 |
+| `Git/GitHubRemote.cs` | 把 GitHub 远端地址（https / ssh / git / scp 形式）转为仓库首页地址，去掉凭据 |
 | `Git/GitDir.cs` | 不启动 git，直接从磁盘解析 `.git`（gitdir、commondir、进行中的操作、`.gitmodules`） |
 | `Git/StatusParser.cs` | 解析 `git status --porcelain=v2 --branch -z` |
 | `Model/RepoModels.cs` | `RepoEntry`、`RepoStatus`、`BranchStatus` 及枚举 |
@@ -78,7 +79,7 @@
    - 子模块内部的改动由子模块自己报告；父仓库只报告子模块指向的提交变化。
    - linked worktree 不统计 stash（与主仓库共享）。
    - 统计暂存、未暂存、未跟踪、冲突、stash；记录前 300 个改动文件。
-3. 推送判断（仓库设置 `skipPushCheck` 时照常比较，只把 `PushIgnored` 置为 true，不报告未推送）：一次 `for-each-ref` 取全部本地分支与远端跟踪分支，一次 `git config --get-regexp` 取远端列表与推送配置。
+3. 推送判断（仓库设置 `skipPushCheck` 时照常比较，只把 `PushIgnored` 置为 true，不报告未推送）：一次 `for-each-ref` 取全部本地分支与远端跟踪分支，一次 `git config --get-regexp` 取远端列表与推送配置；同时把能识别的 GitHub 远端地址转为首页地址存入 `GitHubPages`（只存网页地址，原始地址可能带凭据，不进缓存）。
 4. 检查范围：`AllBranches` 或 `CurrentBranch`（仓库设置优先于全局）；linked worktree 只检查自己当前的分支。
 5. 每个分支的推送目标，先命中先用：
    1. RepoRadar 中该分支的设置（`branchTargets`）
@@ -122,3 +123,4 @@
 | [003-20261205-分支不追踪](core/003-20261205-分支不追踪.md) | 按仓库把分支设为不追踪，不报告它的未推送和远程更新 |
 | [ui/002-20261205-直接添加仓库](ui/002-20261205-直接添加仓库.md) | （跨模块）`repositories`、`hiddenRepos`、`RebuildAsync` |
 | [ui/003-20261205-侧栏筛选与上游更新](ui/003-20261205-侧栏筛选与上游更新.md) | （跨模块）`HasUpstreamUpdates`；`skipPushCheck` 改为只不报告未推送 |
+| [ui/008-20261205-浏览器打开远程仓库](ui/008-20261205-浏览器打开远程仓库.md) | （跨模块）读取远端时记录 GitHub 首页地址（`GitHubRemote`、`RepoStatus.GitHubPages`） |

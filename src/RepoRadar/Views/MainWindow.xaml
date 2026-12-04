@@ -52,7 +52,8 @@
             <MenuItem Header="{l:T MenuOpenTerminal}" Command="{Binding Item.Owner.OpenTerminalCommand}" CommandParameter="{Binding Item}">
                 <MenuItem.Icon><ui:SymbolIcon Symbol="WindowConsole20" /></MenuItem.Icon>
             </MenuItem>
-            <MenuItem Header="{l:T MenuCopyPath}" Command="{Binding Item.Owner.CopyPathCommand}" CommandParameter="{Binding Item}">
+            <!-- "open in browser" entries for GitHub remotes are inserted here in OnRepoMenuOpening -->
+            <MenuItem Header="{l:T MenuCopyPath}" Tag="CopyPathItem" Command="{Binding Item.Owner.CopyPathCommand}" CommandParameter="{Binding Item}">
                 <MenuItem.Icon><ui:SymbolIcon Symbol="Copy24" /></MenuItem.Icon>
             </MenuItem>
             <Separator />

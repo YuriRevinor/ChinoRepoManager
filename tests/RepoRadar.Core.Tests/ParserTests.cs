@@ -110,4 +110,30 @@ public class ParserTests
         var cfg = RepoInspector.ParseConfigZ("remote.origin.url\nhttps://x\0branch.Feat.pushremote\nfork\0").ToList();
         Assert.Equal(("branch.Feat.pushremote", "fork"), cfg[1]);
     }
+
+    [Theory]
+    [InlineData("https://github.com/owner/repo.git", "https://github.com/owner/repo")]
+    [InlineData("https://github.com/owner/repo", "https://github.com/owner/repo")]
+    [InlineData("https://github.com/owner/repo/", "https://github.com/owner/repo")]
+    [InlineData("https://user:ghp_secret@github.com/owner/repo.git", "https://github.com/owner/repo")]
+    [InlineData("http://GitHub.com/Owner/My.Repo", "https://github.com/Owner/My.Repo")]
+    [InlineData("https://www.github.com/owner/repo", "https://github.com/owner/repo")]
+    [InlineData("git@github.com:owner/repo.git", "https://github.com/owner/repo")]
+    [InlineData("github.com:owner/repo", "https://github.com/owner/repo")]
+    [InlineData("ssh://git@github.com/owner/repo.git", "https://github.com/owner/repo")]
+    [InlineData("ssh://git@github.com:22/owner/re_po-1", "https://github.com/owner/re_po-1")]
+    [InlineData("git://github.com/owner/repo.git", "https://github.com/owner/repo")]
+    [InlineData("  https://github.com/owner/repo.git  ", "https://github.com/owner/repo")]
+    [InlineData("https://gitlab.com/owner/repo.git", null)]
+    [InlineData("git@gitlab.com:owner/repo.git", null)]
+    [InlineData("https://github.com.evil.example/owner/repo", null)]
+    [InlineData("https://github.com/owner", null)]
+    [InlineData("https://github.com/owner/repo/tree/main", null)]
+    [InlineData("https://github.com/owner/.git", null)]
+    [InlineData(@"E:\repos\bare.git", null)]
+    [InlineData("../other", null)]
+    [InlineData("file:///E:/repos/bare.git", null)]
+    [InlineData("", null)]
+    public void GitHub_remote_url_becomes_the_repository_page(string url, string? expected) =>
+        Assert.Equal(expected, GitHubRemote.ToWebUrl(url));
 }

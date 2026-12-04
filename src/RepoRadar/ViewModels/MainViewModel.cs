@@ -587,6 +587,12 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void OpenUrl(string? url)
+    {
+        if (!string.IsNullOrEmpty(url)) Report(ExternalTools.OpenUrl(url));
+    }
+
+    [RelayCommand]
     private void CopyPath(RepoItem? item)
     {
         if (item is null) return;

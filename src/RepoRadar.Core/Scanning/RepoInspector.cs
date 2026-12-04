@@ -107,7 +107,12 @@ public sealed class RepoInspector(GitRunner git)
             if (key.StartsWith("remote.", StringComparison.Ordinal) && key.EndsWith(".url", StringComparison.Ordinal))
             {
                 var name = key[7..^4];
-                if (!remotes.Contains(name)) remotes.Add(name);
+                if (!remotes.Contains(name))
+                {
+                    remotes.Add(name);
+                    // Only the derived page is kept: the url itself may carry credentials.
+                    if (GitHubRemote.ToWebUrl(value) is { } page) s.GitHubPages[name] = page;
+                }
             }
             else if (key == "remote.pushdefault")
             {

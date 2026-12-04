@@ -51,6 +51,17 @@
                                    Command="{Binding Owner.OpenFolderCommand}" CommandParameter="{Binding Item}" />
                         <ui:Button Icon="{ui:SymbolIcon WindowConsole20}" Margin="0,0,6,6" ToolTip="{l:T MenuOpenTerminal}"
                                    Command="{Binding Owner.OpenTerminalCommand}" CommandParameter="{Binding Item}" />
+                        <ui:Button Icon="{ui:SymbolIcon Globe24}" Content="{Binding MainPage.Name}" Margin="0,0,6,6"
+                                   ToolTip="{Binding MainPage.Url}"
+                                   Visibility="{Binding HasMainPage, Converter={StaticResource VisibleIf}}"
+                                   Command="{Binding Owner.OpenUrlCommand}" CommandParameter="{Binding MainPage.Url}" />
+                        <ui:Button Icon="{ui:SymbolIcon Globe24}" Margin="0,0,6,6" Click="OnMorePagesClick"
+                                   Visibility="{Binding HasMorePages, Converter={StaticResource VisibleIf}}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding MorePagesLabel}" VerticalAlignment="Center" />
+                                <ui:SymbolIcon Symbol="ChevronDown16" FontSize="12" Margin="6,1,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </ui:Button>
                         <ui:Button Icon="{ui:SymbolIcon ArrowSync24}" Margin="0,0,6,6" ToolTip="{l:T MenuRefreshOne}"
                                    Command="{Binding Owner.RefreshOneCommand}" CommandParameter="{Binding Item}" />
                     </WrapPanel>

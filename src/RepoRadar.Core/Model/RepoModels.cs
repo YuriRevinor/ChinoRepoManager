@@ -156,6 +156,10 @@ public sealed class RepoStatus
     /// <summary>Branches were compared, but unpushed commits are not reported (the repository's setting).</summary>
     public bool PushIgnored { get; set; }
     public List<string> Remotes { get; set; } = [];
+
+    /// <summary>Remote name → GitHub web page, for remotes whose (fetch) url is on GitHub.</summary>
+    public Dictionary<string, string> GitHubPages { get; set; } = new(StringComparer.Ordinal);
+
     public List<BranchStatus> Branches { get; set; } = [];
 
     /// <summary>"remote/branch" names known locally, for the push-target picker.</summary>

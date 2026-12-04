@@ -12,7 +12,7 @@ public enum GitExtCommand
     Pull,
 }
 
-/// <summary>Finds and starts Git Extensions, Explorer and a terminal. Only reads the registry.</summary>
+/// <summary>Finds and starts Git Extensions, Explorer, a terminal and the browser. Only reads the registry.</summary>
 public static class ExternalTools
 {
     /// <summary>Configured path first, then the Git Extensions installer's registry value, then Program Files.</summary>
@@ -75,6 +75,14 @@ public static class ExternalTools
 
     public static string? OpenFolder(string path) =>
         Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { path }, UseShellExecute = false });
+
+    /// <summary>Opens a web page in the default browser. Only http(s) addresses are passed to the shell.</summary>
+    public static string? OpenUrl(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+            return Localization.Loc.F("BadUrl", url);
+        return Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+    }
 
     /// <summary>Windows Terminal when installed, otherwise PowerShell 7, otherwise Windows PowerShell.</summary>
     public static string? OpenTerminal(string path)
