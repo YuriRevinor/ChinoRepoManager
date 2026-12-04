@@ -9,9 +9,20 @@ namespace ChinoRepoManager;
 
 public partial class App : Application
 {
+    private SingleInstance? _instance;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        // A second launch from the same folder shows the running window instead of opening another.
+        _instance = SingleInstance.TryAcquire();
+        if (_instance is null)
+        {
+            Shutdown();
+            return;
+        }
+
         DispatcherUnhandledException += OnUnhandled;
 
         var vm = new MainViewModel();
@@ -22,6 +33,13 @@ public partial class App : Application
         MainWindow = window;
         window.Show();
         vm.Start();
+        _instance.Listen(() => Dispatcher.BeginInvoke(() => SingleInstance.Reveal(window)));
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _instance?.Dispose();
+        base.OnExit(e);
     }
 
     private static void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
