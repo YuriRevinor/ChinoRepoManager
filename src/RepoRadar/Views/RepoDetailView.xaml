@@ -8,8 +8,9 @@
              xmlns:vm="clr-namespace:RepoRadar.ViewModels"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance vm:RepoDetailViewModel}">
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,6,0">
-        <StackPanel>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <!-- WPF-UI scroll bars float over the content: keep the cards clear of them -->
+        <StackPanel Margin="0,0,14,0">
 
             <!-- header -->
             <Border Style="{StaticResource Card}">
@@ -84,7 +85,7 @@
                             Background="{DynamicResource SubtleFillColorSecondaryBrush}"
                             Visibility="{Binding HasChanges, Converter={StaticResource VisibleIf}}">
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
-                            <ItemsControl ItemsSource="{Binding Changes}">
+                            <ItemsControl ItemsSource="{Binding Changes}" Margin="0,0,12,12">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" Margin="0,1">
@@ -125,9 +126,34 @@
                                Visibility="{Binding HasNotice, Converter={StaticResource VisibleIf}}" />
 
                     <!-- repository-wide settings, above the per-branch rows -->
-                    <Expander Margin="0,8,0,0" Header="{l:T SecRepoPushSettings}"
-                              IsExpanded="{Binding IsRepoSettingsExpanded}">
-                        <Grid>
+                    <Border Margin="0,8,0,0" CornerRadius="6" BorderThickness="1"
+                            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+                        <StackPanel>
+                        <ToggleButton IsChecked="{Binding IsRepoSettingsExpanded}" Cursor="Hand" Focusable="False"
+                                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border x:Name="Bd" Background="Transparent" CornerRadius="6" Padding="10,6">
+                                        <DockPanel>
+                                            <ui:SymbolIcon x:Name="Chevron" DockPanel.Dock="Right" Symbol="ChevronDown16" FontSize="12"
+                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            <TextBlock Text="{l:T SecRepoPushSettings}" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                        </DockPanel>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                        </Trigger>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter TargetName="Chevron" Property="Symbol" Value="ChevronUp16" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                        </ToggleButton>
+                        <Grid Margin="10,4,10,10"
+                              Visibility="{Binding IsRepoSettingsExpanded, Converter={StaticResource VisibleIf}}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
@@ -149,7 +175,8 @@
                             <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Margin="0,4,0,0" Text="{l:T SkipPushCheckHint}"
                                        Style="{StaticResource Muted}" TextTrimming="None" TextWrapping="Wrap" />
                         </Grid>
-                    </Expander>
+                        </StackPanel>
+                    </Border>
 
                     <ItemsControl Margin="0,6,0,0" ItemsSource="{Binding Branches}" Focusable="False">
                         <ItemsControl.ItemTemplate>
@@ -183,12 +210,12 @@
                                             <ui:ToggleSwitch DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center"
                                                              IsChecked="{Binding IsTracked}" Content="{l:T TrackBranch}"
                                                              ToolTip="{l:T TipTrackBranch}" />
-                                            <StackPanel x:Name="TargetPicker" Orientation="Horizontal">
-                                                <TextBlock Text="{l:T PushTarget}" Style="{StaticResource Muted}"
+                                            <DockPanel x:Name="TargetPicker">
+                                                <TextBlock DockPanel.Dock="Left" Text="{l:T PushTarget}" Style="{StaticResource Muted}"
                                                            VerticalAlignment="Center" Margin="0,0,8,0" />
                                                 <ComboBox ItemsSource="{Binding TargetOptions}" SelectedItem="{Binding SelectedTarget}"
-                                                          DisplayMemberPath="Label" MinWidth="160" />
-                                            </StackPanel>
+                                                          DisplayMemberPath="Label" />
+                                            </DockPanel>
                                         </DockPanel>
                                     </StackPanel>
                                 </Border>
