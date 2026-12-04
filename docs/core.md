@@ -9,7 +9,8 @@
 | 文件 | 职责 |
 |---|---|
 | `Config/AppConfig.cs` | 配置模型：`AppConfig`、`ScanRoot`、`TagDefinition`、`RepoSettings`、`UiState` |
-| `Config/JsonStore.cs` | 读写程序目录下的 `config.json`、`cache.json`；先写临时文件再替换 |
+| `Config/ConfigStore.cs` | 用 YamlDotNet 读写程序目录下的 `config.yaml`；旧的 `config.json` 自动迁移；先写临时文件再替换 |
+| `Config/JsonStore.cs` | 程序目录 `AppDirectory`；读写 `cache.json`；先写临时文件再替换 |
 | `PathUtil.cs` | 路径规范化（完整路径、反斜杠、无尾分隔符、盘符大写）与比较 |
 | `Git/GitInstall.cs` | 定位 git.exe |
 | `Git/GitRunner.cs` | 启动 git 进程 |
@@ -21,9 +22,9 @@
 | `Scanning/RepoDiscovery.cs` | 仓库发现 |
 | `Scanning/RepoInspector.cs` | 本地检查、远端检查、fetch |
 
-### 配置（config.json）
+### 配置（config.yaml）
 
-位于 exe 所在目录。主要字段：
+位于 exe 所在目录，YAML 格式，键名 camelCase，枚举写名称，null 不写，读取时忽略不认识的键。计算属性（`effectiveParallelism`、`isEmpty`）不写入。只有 `config.json` 时（旧版本）读它并写成 `config.yaml`，旧文件改名为 `config.json.bak`。主要字段：
 
 | 字段 | 默认 | 说明 |
 |---|---|---|
@@ -44,7 +45,7 @@
 | `repos` | 空 | 按仓库路径的设置：`tags`、`pushScope`、`pushRemote`、`branchTargets`、`skipPushCheck`；空条目保存时自动删除 |
 | `ui` | | 窗口位置大小、筛选开关、列表 / 卡片视图（`cardView`）、折叠状态 |
 
-读取失败时把原文件另存为 `config.json.broken` 并使用默认值。
+读取失败时把原文件另存为 `config.yaml.broken` 并使用默认值。
 
 ### 仓库发现（RepoDiscovery）
 
@@ -117,5 +118,6 @@
 | 任务 | 简介 |
 |---|---|
 | [001-20261204-核心库首版](core/001-20261204-核心库首版.md) | 配置、发现、本地状态、推送判断、远端检查、fetch，以及 21 个测试 |
+| [002-20261205-配置改用YAML](core/002-20261205-配置改用YAML.md) | 配置文件改为 `config.yaml`（YamlDotNet），旧 `config.json` 自动迁移 |
 | [ui/002-20261205-直接添加仓库](ui/002-20261205-直接添加仓库.md) | （跨模块）`repositories`、`hiddenRepos`、`RebuildAsync` |
 | [ui/003-20261205-侧栏筛选与上游更新](ui/003-20261205-侧栏筛选与上游更新.md) | （跨模块）`HasUpstreamUpdates`；`skipPushCheck` 改为只不报告未推送 |

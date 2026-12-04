@@ -1,3 +1,6 @@
+using System.Text.Json.Serialization;
+using YamlDotNet.Serialization;
+
 namespace RepoRadar.Core.Config;
 
 /// <summary>Which local branches are checked for unpushed commits.</summary>
@@ -7,7 +10,7 @@ public enum PushScope
     CurrentBranch,
 }
 
-/// <summary>Everything the user can configure. Stored as config.json next to the exe.</summary>
+/// <summary>Everything the user can configure. Stored as config.yaml next to the exe.</summary>
 public sealed class AppConfig
 {
     public const int CurrentVersion = 1;
@@ -74,6 +77,7 @@ public sealed class AppConfig
         "System Volume Information",
     ];
 
+    [YamlIgnore, JsonIgnore]
     public int EffectiveParallelism =>
         MaxParallelism > 0 ? MaxParallelism : Math.Clamp(Environment.ProcessorCount, 2, 16);
 
@@ -188,6 +192,7 @@ public sealed class RepoSettings
     /// <summary>Do not report unpushed commits for this repository (e.g. a local-only repo).</summary>
     public bool SkipPushCheck { get; set; }
 
+    [YamlIgnore, JsonIgnore]
     public bool IsEmpty =>
         Tags.Count == 0 && PushScope is null && string.IsNullOrEmpty(PushRemote) &&
         BranchTargets.Count == 0 && !SkipPushCheck;

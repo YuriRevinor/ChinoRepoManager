@@ -36,7 +36,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     public MainViewModel()
     {
-        var (config, error) = JsonStore.LoadConfig();
+        var (config, error) = ConfigStore.LoadConfig();
         Config = config;
         if (error is not null) ShowBanner(InfoBarSeverity.Error, Loc.F("ConfigBroken", error));
         EnsureTagDefinitions();
@@ -179,7 +179,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         try
         {
-            JsonStore.SaveConfig(Config);
+            ConfigStore.SaveConfig(Config);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

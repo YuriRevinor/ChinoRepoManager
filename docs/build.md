@@ -26,7 +26,7 @@
 | `publish -SelfContained` | 自带运行时并压缩，输出 `dist/RepoRadar-sc/` |
 | `clean` | 删除 bin、obj、dist |
 
-发布时保留输出目录里已有的 `config.json`、`cache.json`。
+发布时保留输出目录里已有的 `config.yaml`、`cache.json`（以及迁移前的 `config.json` 和迁移留下的 `config.json.bak`）。
 
 ### 解决方案结构
 

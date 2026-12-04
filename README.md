@@ -6,7 +6,7 @@ Windows 桌面小工具：一眼看清多个 git 仓库里有没有**未提交**
 
 ## 特点
 
-- **便携**：配置（`config.json`）和缓存（`cache.json`）都在程序所在目录，不写注册表和 `%APPDATA%`。
+- **便携**：配置（`config.yaml`，可手动编辑）和缓存（`cache.json`）都在程序所在目录，不写注册表和 `%APPDATA%`。
 - **只读**：除了你手动点的 Fetch，不会对仓库执行任何修改操作；检查时不抢 git 的 index 锁。
 - **推送目标可配置**：不只看上游分支。按"RepoRadar 中的分支设置 → 仓库推送远端 → git `pushRemote` → git `pushDefault` → 上游 → origin"的顺序确定，并显示依据。
 - **远端检查不下载**：用 `git ls-remote` 比对提交号，可以发现"远端有更新"。

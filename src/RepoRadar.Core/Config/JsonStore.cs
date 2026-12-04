@@ -4,9 +4,9 @@ using System.Text.Json.Serialization;
 namespace RepoRadar.Core.Config;
 
 /// <summary>
-/// Reads and writes the portable JSON files that live next to the executable.
+/// Reads and writes the portable JSON files (the scan cache) that live next to the executable.
 /// Writes go to a temporary file first and then replace the target, so a crash never
-/// leaves a half-written config behind.
+/// leaves a half-written file behind. The configuration itself is YAML: see <see cref="ConfigStore"/>.
 /// </summary>
 public static class JsonStore
 {
@@ -25,7 +25,6 @@ public static class JsonStore
     /// <summary>The folder the program runs from; all portable files are stored here.</summary>
     public static string AppDirectory { get; set; } = AppContext.BaseDirectory;
 
-    public static string ConfigPath => Path.Combine(AppDirectory, "config.json");
     public static string CachePath => Path.Combine(AppDirectory, "cache.json");
 
     public static T? Load<T>(string path) where T : class
@@ -44,31 +43,5 @@ public static class JsonStore
             stream.Flush(true);
         }
         File.Move(tmp, path, overwrite: true);
-    }
-
-    /// <summary>Loads config.json; a broken file is kept as config.json.broken and defaults are used.</summary>
-    public static (AppConfig Config, string? Error) LoadConfig()
-    {
-        try
-        {
-            var cfg = Load<AppConfig>(ConfigPath) ?? new AppConfig();
-            cfg.Normalize();
-            return (cfg, null);
-        }
-        catch (Exception ex)
-        {
-            try { File.Copy(ConfigPath, ConfigPath + ".broken", overwrite: true); } catch { /* best effort */ }
-            var cfg = new AppConfig();
-            cfg.Normalize();
-            return (cfg, ex.Message);
-        }
-    }
-
-    public static void SaveConfig(AppConfig config)
-    {
-        // Drop per-repo entries that hold nothing, so config.json stays readable.
-        foreach (var key in config.Repos.Where(kv => kv.Value.IsEmpty).Select(kv => kv.Key).ToList())
-            config.Repos.Remove(key);
-        Save(ConfigPath, config);
     }
 }

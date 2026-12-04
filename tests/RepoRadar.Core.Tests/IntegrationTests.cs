@@ -263,11 +263,16 @@ public sealed class IntegrationTests : IDisposable
         };
         cfg.GetOrAddRepo(@"e:\code\app\").Tags.Add("work");
         cfg.GetOrAddRepo(@"E:\code\empty");
-        JsonStore.SaveConfig(cfg);
+        ConfigStore.SaveConfig(cfg);
 
-        Assert.True(File.Exists(Path.Combine(_tmp, "config.json")));
-        Assert.False(File.Exists(Path.Combine(_tmp, "config.json.tmp")));
-        var (loaded, error) = JsonStore.LoadConfig();
+        var file = Path.Combine(_tmp, "config.yaml");
+        Assert.True(File.Exists(file));
+        Assert.False(File.Exists(file + ".tmp"));
+        var text = File.ReadAllText(file);
+        Assert.StartsWith("# RepoRadar", text);
+        Assert.DoesNotContain("effectiveParallelism", text);
+        Assert.DoesNotContain("isEmpty", text);
+        var (loaded, error) = ConfigStore.LoadConfig();
         Assert.Null(error);
         Assert.Equal("en-US", loaded.Language);
         Assert.Single(loaded.Repos); // the empty entry was dropped
@@ -277,6 +282,45 @@ public sealed class IntegrationTests : IDisposable
         Assert.True(added.Submodules);
         Assert.Equal(new[] { @"E:\code\old" }, loaded.HiddenRepos);
         Assert.True(loaded.IsHidden(@"e:\CODE\old\"));
+        Assert.True(double.IsNaN(loaded.Ui.Left)); // window position not saved yet
+        Assert.Equal(PushScope.AllBranches, loaded.PushScope);
+    }
+
+    [Fact]
+    public void Old_json_config_is_migrated_to_yaml()
+    {
+        JsonStore.AppDirectory = _tmp;
+        var json = Path.Combine(_tmp, "config.json");
+        File.WriteAllText(json, """
+            {
+              "language": "en-US",
+              "pushScope": "CurrentBranch",
+              "roots": [ { "path": "E:\\code", "tags": [ "work" ] } ],
+              "repos": { "E:\\code\\app": { "tags": [ "work" ], "skipPushCheck": true } },
+              "ui": { "left": 100, "cardView": true },
+              "effectiveParallelism": 16
+            }
+            """);
+
+        var (cfg, error) = ConfigStore.LoadConfig();
+        Assert.True(error is null, error);
+
+        Assert.Null(error);
+        Assert.Equal("en-US", cfg.Language);
+        Assert.Equal(PushScope.CurrentBranch, cfg.PushScope);
+        Assert.True(cfg.FindRepo(@"e:\code\APP")!.SkipPushCheck);
+        Assert.True(cfg.Ui.CardView);
+        Assert.False(File.Exists(json));
+        Assert.True(File.Exists(json + ".bak"));
+        Assert.True(File.Exists(Path.Combine(_tmp, "config.yaml")));
+
+        // The migrated file reads back the same.
+        var (again, error2) = ConfigStore.LoadConfig();
+        Assert.Null(error2);
+        Assert.Equal(PushScope.CurrentBranch, again.PushScope);
+        Assert.Equal(100, again.Ui.Left);
+        Assert.Equal(@"E:\code", Assert.Single(again.Roots).Path);
+        Assert.Equal("work", Assert.Single(again.FindRepo(@"D:\Sample\app")!.Tags));
     }
 
     [Fact]

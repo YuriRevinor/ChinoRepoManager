@@ -11,6 +11,7 @@ RepoRadar 是 Windows x64 桌面工具：在配置的路径下发现多个 git �
 | 语言 / 运行时 | C# / .NET 10（SDK 10.0.404，装在 `.tool/dotnet`） |
 | 界面 | WPF + WPF-UI 4.3（Fluent 风格）、CommunityToolkit.Mvvm 8.4 |
 | git 访问 | 调用系统 git.exe（不用 LibGit2Sharp） |
+| 配置格式 | YAML（YamlDotNet 16.3）；缓存用 System.Text.Json |
 | 测试 | xUnit 2.9 |
 | 构建 | `build.ps1`；解决方案 `RepoRadar.slnx` |
 
@@ -66,5 +67,5 @@ build.ps1 ── 管理 ──> .tool/（SDK、NuGet 缓存）
 
 - Core 不依赖 WPF，可被测试与其他前端复用。
 - 对被监视的仓库只读；唯一的写操作是用户手动触发的 `git fetch`（只更新远端跟踪分支）。
-- 所有持久化文件位于程序目录：`config.json`（用户配置）、`cache.json`（上次扫描结果）。
+- 所有持久化文件位于程序目录：`config.yaml`（用户配置；旧版的 `config.json` 首次启动时自动迁移）、`cache.json`（上次扫描结果）。
 - 构建工具链全部位于 `.tool/`，不入库。

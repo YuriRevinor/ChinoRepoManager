@@ -56,7 +56,7 @@ docs/
 ## 操作约束
 
 - **工具链只放 `.tool/`**：SDK、NuGet 包缓存、CLI 主目录都在 `.tool/` 下；`.tool/` 不入库。新增构建工具也装到这里，并在 `build.ps1` 中处理安装。
-- **便携**：程序只在 exe 所在目录读写文件（`config.json`、`cache.json`）；不写注册表、不写 `%APPDATA%`。允许只读注册表（如探测 Git Extensions 安装位置）。
+- **便携**：程序只在 exe 所在目录读写文件（`config.yaml`、`cache.json`）；不写注册表、不写 `%APPDATA%`。允许只读注册表（如探测 Git Extensions 安装位置）。
 - **对被监视的仓库只读**：除用户在界面上手动触发的 `git fetch` 外，不执行任何会改动仓库的 git 命令。git 调用一律经过 `GitRunner`（带 `GIT_OPTIONAL_LOCKS=0`、`GIT_TERMINAL_PROMPT=0`、超时与无窗口）。
 - **分层**：`RepoRadar.Core` 不得引用 WPF 或 Windows 专属 API；界面逻辑放在 `RepoRadar`。
 - **双语**：新增界面文字必须同时提供 `zh-CN` 与 `en-US`。

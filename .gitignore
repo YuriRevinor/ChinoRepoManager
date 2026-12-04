@@ -13,6 +13,9 @@ obj/
 TestResults/
 
 # Runtime files written next to the exe during local runs
+config.yaml
 config.json
+config.json.bak
+*.broken
 cache.json
 *.tmp
