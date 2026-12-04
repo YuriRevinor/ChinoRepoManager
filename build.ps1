@@ -1,13 +1,13 @@
 <#
 .SYNOPSIS
-    RepoRadar build script. Every tool it needs lives under .tool/ in this folder.
+    Chino Repo Manager build script. Every tool it needs lives under .tool/ in this folder.
 
 .EXAMPLE
     ./build.ps1                    # restore + build (Debug)
     ./build.ps1 test               # run unit / integration tests
     ./build.ps1 run                # build and start the app
-    ./build.ps1 publish            # dist/RepoRadar/RepoRadar.exe (needs .NET 10 Desktop Runtime)
-    ./build.ps1 publish -SelfContained   # dist/RepoRadar-sc/RepoRadar.exe (no runtime needed, larger)
+    ./build.ps1 publish            # dist/ChinoRepoManager/ChinoRepoManager.exe (needs .NET 10 Desktop Runtime)
+    ./build.ps1 publish -SelfContained   # dist/ChinoRepoManager-sc/ChinoRepoManager.exe (no runtime needed, larger)
     ./build.ps1 clean
 #>
 [CmdletBinding()]
@@ -58,26 +58,26 @@ function Invoke-Dotnet {
 Install-Sdk
 Push-Location $Root
 try {
-    $App = 'src/RepoRadar/RepoRadar.csproj'
+    $App = 'src/ChinoRepoManager/ChinoRepoManager.csproj'
     switch ($Task) {
         'env' {
             Write-Host "Toolchain environment set for this PowerShell session only if dot-sourced: . ./build.ps1 env"
             & $Dotnet --info | Select-Object -First 12
         }
         'build' {
-            Invoke-Dotnet build RepoRadar.slnx -c ($Configuration ? $Configuration : 'Debug')
+            Invoke-Dotnet build ChinoRepoManager.slnx -c ($Configuration ? $Configuration : 'Debug')
         }
         'test' {
-            Invoke-Dotnet test RepoRadar.slnx -c ($Configuration ? $Configuration : 'Debug')
+            Invoke-Dotnet test ChinoRepoManager.slnx -c ($Configuration ? $Configuration : 'Debug')
         }
         'run' {
             Invoke-Dotnet build $App -c ($Configuration ? $Configuration : 'Debug')
             $cfg = ($Configuration ? $Configuration : 'Debug')
-            Start-Process (Join-Path $Root "src/RepoRadar/bin/$cfg/net10.0-windows/RepoRadar.exe")
+            Start-Process (Join-Path $Root "src/ChinoRepoManager/bin/$cfg/net10.0-windows/ChinoRepoManager.exe")
         }
         'publish' {
             $cfg = ($Configuration ? $Configuration : 'Release')
-            $out = Join-Path $Root ($SelfContained ? 'dist/RepoRadar-sc' : 'dist/RepoRadar')
+            $out = Join-Path $Root ($SelfContained ? 'dist/ChinoRepoManager-sc' : 'dist/ChinoRepoManager')
             if (Test-Path $out) { Get-ChildItem $out -Exclude 'config.yaml', 'config.json', 'config.json.bak', 'cache.json' | Remove-Item -Recurse -Force }
             $publishArgs = @(
                 'publish', $App, '-c', $cfg, '-r', 'win-x64', '-o', $out,

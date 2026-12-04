@@ -1,9 +1,0 @@
-<Solution>
-  <Folder Name="/src/">
-    <Project Path="src/RepoRadar.Core/RepoRadar.Core.csproj" />
-    <Project Path="src/RepoRadar/RepoRadar.csproj" />
-  </Folder>
-  <Folder Name="/tests/">
-    <Project Path="tests/RepoRadar.Core.Tests/RepoRadar.Core.Tests.csproj" />
-  </Folder>
-</Solution>

@@ -1,0 +1,280 @@
+<UserControl x:Class="ChinoRepoManager.Views.RepoDetailView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:l="clr-namespace:ChinoRepoManager.Localization"
+             xmlns:vm="clr-namespace:ChinoRepoManager.ViewModels"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance vm:RepoDetailViewModel}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <!-- WPF-UI scroll bars float over the content: keep the cards clear of them -->
+        <StackPanel Margin="0,0,14,0">
+
+            <!-- header -->
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <Border Width="4" Height="22" CornerRadius="2" Margin="0,0,10,0" Background="{Binding Item.StatusBrush}" />
+                        <TextBlock Text="{Binding Name}" FontSize="20" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center" />
+                        <Button Style="{StaticResource FlatButton}" Width="26" Height="26" Margin="6,0,0,0"
+                                VerticalAlignment="Center" ToolTip="{l:T TipRename}"
+                                Command="{Binding Owner.RenameRepoCommand}" CommandParameter="{Binding Item}">
+                            <ui:SymbolIcon Symbol="Edit20" FontSize="15" HorizontalAlignment="Center"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </Button>
+                        <Border Margin="10,2,0,0" Padding="6,1,6,2" CornerRadius="3" VerticalAlignment="Center"
+                                Background="{StaticResource NeutralSoftBrush}"
+                                Visibility="{Binding HasKind, Converter={StaticResource VisibleIf}}">
+                            <TextBlock Text="{Binding KindLabel}" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </Border>
+                    </StackPanel>
+                    <TextBox Margin="0,8,0,0" Text="{Binding Path, Mode=OneWay}" IsReadOnly="True" BorderThickness="0"
+                             Background="Transparent" Padding="0" FontSize="12" TextWrapping="Wrap"
+                             Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <TextBlock Margin="0,4,0,0" Text="{Binding Item.NameTip}" Style="{StaticResource Muted}"
+                               Visibility="{Binding Item.HasDisplayName, Converter={StaticResource VisibleIf}}" />
+                    <TextBlock Margin="0,4,0,0" Text="{Binding ScannedText}" Style="{StaticResource Muted}" />
+
+                    <WrapPanel Margin="0,12,0,0">
+                        <ui:Button Appearance="Primary" Icon="{ui:SymbolIcon Open24}" Content="Git Extensions" Margin="0,0,6,6"
+                                   Command="{Binding Owner.OpenCommand}" CommandParameter="{Binding Item}"
+                                   ToolTip="{l:T MenuOpenGitExt}" />
+                        <ui:Button Icon="{ui:SymbolIcon DocumentEdit24}" Content="{l:T BtnCommit}" Margin="0,0,6,6"
+                                   Command="{Binding Owner.GitExtCommitCommand}" CommandParameter="{Binding Item}" />
+                        <ui:Button Icon="{ui:SymbolIcon ArrowUpload24}" Content="{l:T BtnPush}" Margin="0,0,6,6"
+                                   Command="{Binding Owner.GitExtPushCommand}" CommandParameter="{Binding Item}" />
+                        <ui:Button Icon="{ui:SymbolIcon ArrowDownload24}" Content="{l:T BtnPull}" Margin="0,0,6,6"
+                                   Command="{Binding Owner.GitExtPullCommand}" CommandParameter="{Binding Item}" />
+                        <ui:Button Icon="{ui:SymbolIcon FolderOpen24}" Margin="0,0,6,6" ToolTip="{l:T MenuOpenFolder}"
+                                   Command="{Binding Owner.OpenFolderCommand}" CommandParameter="{Binding Item}" />
+                        <ui:Button Icon="{ui:SymbolIcon WindowConsole20}" Margin="0,0,6,6" ToolTip="{l:T MenuOpenTerminal}"
+                                   Command="{Binding Owner.OpenTerminalCommand}" CommandParameter="{Binding Item}" />
+                        <ui:Button Icon="{ui:SymbolIcon Globe24}" Content="{Binding MainPage.Name}" Margin="0,0,6,6"
+                                   ToolTip="{Binding MainPage.Url}"
+                                   Visibility="{Binding HasMainPage, Converter={StaticResource VisibleIf}}"
+                                   Command="{Binding Owner.OpenUrlCommand}" CommandParameter="{Binding MainPage.Url}" />
+                        <ui:Button Icon="{ui:SymbolIcon Globe24}" Margin="0,0,6,6" Click="OnMorePagesClick"
+                                   Visibility="{Binding HasMorePages, Converter={StaticResource VisibleIf}}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding MorePagesLabel}" VerticalAlignment="Center" />
+                                <ui:SymbolIcon Symbol="ChevronDown16" FontSize="12" Margin="6,1,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </ui:Button>
+                        <ui:Button Icon="{ui:SymbolIcon ArrowSync24}" Margin="0,0,6,6" ToolTip="{l:T MenuRefreshOne}"
+                                   Command="{Binding Owner.RefreshOneCommand}" CommandParameter="{Binding Item}" />
+                    </WrapPanel>
+                    <TextBlock Text="{l:T GitExtNotFound}" Style="{StaticResource Muted}" TextWrapping="Wrap"
+                               Foreground="{StaticResource WarningBrush}"
+                               Visibility="{Binding HasGitExtensions, Converter={StaticResource VisibleIfNot}}" />
+                </StackPanel>
+            </Border>
+
+            <ui:InfoBar Margin="0,10,0,0" IsOpen="{Binding HasError, Mode=OneWay}" IsClosable="False" Severity="Error"
+                        Title="{l:T GitError}" Message="{Binding Error}" />
+
+            <!-- working tree -->
+            <Border Style="{StaticResource Card}" Margin="0,10,0,0">
+                <StackPanel>
+                    <TextBlock Text="{l:T SecWorkingTree}" Style="{StaticResource SectionTitle}" />
+                    <ItemsControl Style="{StaticResource ChipList}" ItemsSource="{Binding ChangeChips}" HorizontalAlignment="Left" />
+                    <TextBlock Margin="0,6,0,0" Text="{Binding CountsText}" Style="{StaticResource Muted}" TextWrapping="Wrap" />
+                    <Border Margin="0,10,0,0" CornerRadius="6" Padding="8,6" MaxHeight="260"
+                            Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                            Visibility="{Binding HasChanges, Converter={StaticResource VisibleIf}}">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding Changes}" Margin="0,0,12,12">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" Margin="0,1">
+                                            <TextBlock Text="{Binding Code}" Width="26" FontFamily="{StaticResource MonoFont}" FontSize="12"
+                                                       Foreground="{StaticResource WarningBrush}" />
+                                            <TextBlock Text="{Binding Path}" FontFamily="{StaticResource MonoFont}" FontSize="12" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Border>
+                    <TextBlock Margin="0,6,0,0" Text="{Binding MoreChangesText}" Style="{StaticResource Muted}"
+                               Visibility="{Binding MoreChangesText, Converter={StaticResource VisibleIf}}" />
+                </StackPanel>
+            </Border>
+
+            <!-- branches and push -->
+            <Border Style="{StaticResource Card}" Margin="0,10,0,0">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,8">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <ui:Button Icon="{ui:SymbolIcon CloudSync24}" Padding="8,4" ToolTip="{l:T MenuCheckRemoteOne}"
+                                       Command="{Binding Owner.CheckRemoteOneCommand}" CommandParameter="{Binding Item}" />
+                            <ui:Button Margin="6,0,0,0" Icon="{ui:SymbolIcon CloudArrowDown24}" Content="Fetch" Padding="8,4"
+                                       ToolTip="{l:T TipFetch}"
+                                       Command="{Binding Owner.FetchCommand}" CommandParameter="{Binding Item}" />
+                        </StackPanel>
+                        <TextBlock Text="{l:T SecBranches}" Style="{StaticResource SectionTitle}" Margin="0" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <TextBlock Text="{Binding PushInfoText}" Style="{StaticResource Muted}" TextWrapping="Wrap"
+                               Visibility="{Binding PushInfoText, Converter={StaticResource VisibleIf}}" />
+                    <TextBlock Margin="0,4,0,0" Text="{Binding RemoteErrorText}" TextWrapping="Wrap" FontSize="12"
+                               Foreground="{StaticResource DangerBrush}"
+                               Visibility="{Binding HasRemoteError, Converter={StaticResource VisibleIf}}" />
+                    <TextBlock Margin="0,4,0,0" Text="{Binding NoticeText}" TextWrapping="Wrap" FontSize="12"
+                               Foreground="{StaticResource InfoBrush}"
+                               Visibility="{Binding HasNotice, Converter={StaticResource VisibleIf}}" />
+
+                    <!-- repository-wide settings, above the per-branch rows -->
+                    <Border Margin="0,8,0,0" CornerRadius="6" BorderThickness="1"
+                            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+                        <StackPanel>
+                        <ToggleButton IsChecked="{Binding IsRepoSettingsExpanded}" Cursor="Hand" Focusable="False"
+                                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border x:Name="Bd" Background="Transparent" CornerRadius="6" Padding="10,6">
+                                        <DockPanel>
+                                            <ui:SymbolIcon x:Name="Chevron" DockPanel.Dock="Right" Symbol="ChevronDown16" FontSize="12"
+                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            <TextBlock Text="{l:T SecRepoPushSettings}" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                        </DockPanel>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                        </Trigger>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter TargetName="Chevron" Property="Symbol" Value="ChevronUp16" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                        </ToggleButton>
+                        <Grid Margin="10,4,10,10"
+                              Visibility="{Binding IsRepoSettingsExpanded, Converter={StaticResource VisibleIf}}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Text="{l:T PushRemote}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                            <ComboBox Grid.Row="0" Grid.Column="1" ItemsSource="{Binding PushRemoteOptions}"
+                                      SelectedItem="{Binding SelectedPushRemote}" DisplayMemberPath="Label" />
+                            <TextBlock Grid.Row="1" Text="{l:T PushScopeLabel}" VerticalAlignment="Center" Margin="0,8,12,0" />
+                            <ComboBox Grid.Row="1" Grid.Column="1" Margin="0,8,0,0" ItemsSource="{Binding ScopeOptions}"
+                                      SelectedItem="{Binding SelectedScope}" DisplayMemberPath="Label" />
+                            <ui:ToggleSwitch Grid.Row="2" Grid.ColumnSpan="2" Margin="0,12,0,0"
+                                             IsChecked="{Binding SkipPushCheck}" Content="{l:T SkipPushCheck}" />
+                            <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Margin="0,4,0,0" Text="{l:T SkipPushCheckHint}"
+                                       Style="{StaticResource Muted}" TextTrimming="None" TextWrapping="Wrap" />
+                        </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <ItemsControl Margin="0,6,0,0" ItemsSource="{Binding Branches}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:BranchRowViewModel}">
+                                <Border Margin="0,6,0,0" Padding="10,8" CornerRadius="6"
+                                        Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                                    <StackPanel x:Name="RowBody">
+                                        <DockPanel>
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                <ContentControl Content="{Binding StateChip}" ContentTemplate="{StaticResource ChipTemplate}" Focusable="False" />
+                                                <ContentControl Content="{Binding RemoteChip}" ContentTemplate="{StaticResource ChipTemplate}" Focusable="False"
+                                                                Visibility="{Binding HasRemoteChip, Converter={StaticResource VisibleIf}}" />
+                                            </StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <ui:SymbolIcon Symbol="BranchFork24" FontSize="14" Margin="0,0,6,0" />
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                <Border Margin="6,0,0,0" Padding="5,0,5,1" CornerRadius="3" VerticalAlignment="Center"
+                                                        Background="{StaticResource InfoSoftBrush}"
+                                                        Visibility="{Binding IsCurrent, Converter={StaticResource VisibleIf}}">
+                                                    <TextBlock Text="{l:T Current}" FontSize="11" Foreground="{StaticResource InfoBrush}" />
+                                                </Border>
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <TextBlock x:Name="TargetLine" Margin="0,4,0,0" Style="{StaticResource Muted}">
+                                            <Run Text="→" />
+                                            <Run Text="{Binding TargetText, Mode=OneWay}" />
+                                            <Run Text="·" />
+                                            <Run Text="{Binding SourceText, Mode=OneWay}" />
+                                        </TextBlock>
+                                        <DockPanel Margin="0,6,0,0">
+                                            <ui:ToggleSwitch DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center"
+                                                             IsChecked="{Binding IsTracked}" Content="{l:T TrackBranch}"
+                                                             ToolTip="{l:T TipTrackBranch}" />
+                                            <DockPanel x:Name="TargetPicker">
+                                                <TextBlock DockPanel.Dock="Left" Text="{l:T PushTarget}" Style="{StaticResource Muted}"
+                                                           VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                <ComboBox ItemsSource="{Binding TargetOptions}" SelectedItem="{Binding SelectedTarget}"
+                                                          DisplayMemberPath="Label" />
+                                            </DockPanel>
+                                        </DockPanel>
+                                    </StackPanel>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <!-- an ignored branch: dimmed, without push target -->
+                                    <DataTrigger Binding="{Binding IsIgnored}" Value="True">
+                                        <Setter TargetName="TargetLine" Property="Visibility" Value="Collapsed" />
+                                        <Setter TargetName="TargetPicker" Property="Visibility" Value="Hidden" />
+                                        <Setter TargetName="RowBody" Property="Opacity" Value="0.65" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- tags -->
+            <Border Style="{StaticResource Card}" Margin="0,10,0,10">
+                <StackPanel>
+                    <TextBlock Text="{l:T SecTags}" Style="{StaticResource SectionTitle}" />
+                    <ItemsControl ItemsSource="{Binding OwnTags}" ItemsPanel="{StaticResource WrapPanelTemplate}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:TagChip}">
+                                <Border CornerRadius="10" Padding="8,2,4,3" Margin="0,2,6,2" BorderThickness="1"
+                                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                        Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="8" Height="8" Fill="{Binding Brush}" VerticalAlignment="Center" Margin="0,1,6,0" />
+                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                        <Button Style="{StaticResource FlatButton}" Margin="4,0,0,0" Width="18" Height="18"
+                                                ToolTip="{l:T RemoveTag}"
+                                                Command="{Binding DataContext.RemoveTagCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding Name}">
+                                            <ui:SymbolIcon Symbol="Dismiss12" FontSize="10" />
+                                        </Button>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel Visibility="{Binding HasInheritedTags, Converter={StaticResource VisibleIf}}" Margin="0,4,0,0">
+                        <TextBlock Text="{l:T InheritedTags}" Style="{StaticResource Muted}" Margin="0,0,0,4" />
+                        <ItemsControl ItemsSource="{Binding InheritedTags}" ItemTemplate="{StaticResource TagTemplate}"
+                                      ItemsPanel="{StaticResource WrapPanelTemplate}" Focusable="False" />
+                    </StackPanel>
+                    <DockPanel Margin="0,10,0,0">
+                        <ui:Button DockPanel.Dock="Right" Margin="8,0,0,0" Icon="{ui:SymbolIcon Add24}" Content="{l:T Add}"
+                                   Command="{Binding AddTagCommand}" />
+                        <ComboBox IsEditable="True" ItemsSource="{Binding TagSuggestions}"
+                                  Text="{Binding NewTag, UpdateSourceTrigger=PropertyChanged}"
+                                  ToolTip="{l:T TagInputHint}">
+                            <ComboBox.InputBindings>
+                                <KeyBinding Key="Enter" Command="{Binding AddTagCommand}" />
+                            </ComboBox.InputBindings>
+                        </ComboBox>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -1,0 +1,30 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>ChinoRepoManager</AssemblyName>
+    <RootNamespace>ChinoRepoManager</RootNamespace>
+    <ApplicationIcon>Assets\ChinoRepoManager.ico</ApplicationIcon>
+    <Description>Tracks uncommitted and unpushed changes across many git repositories.</Description>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <TieredPGO>true</TieredPGO>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ChinoRepoManager.Core\ChinoRepoManager.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="WPF-UI" Version="4.3.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\ChinoRepoManager.ico" />
+    <Resource Include="Assets\ChinoRepoManager.png" />
+    <None Remove="Assets\make-icon.ps1" />
+  </ItemGroup>
+
+</Project>

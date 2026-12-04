@@ -5,8 +5,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Deterministic>true</Deterministic>
     <Version>0.1.0</Version>
-    <Authors>RepoRadar</Authors>
-    <Product>RepoRadar</Product>
+    <Authors>Chino Repo Manager</Authors>
+    <Product>Chino Repo Manager</Product>
     <SatelliteResourceLanguages>en;zh-Hans</SatelliteResourceLanguages>
   </PropertyGroup>
 </Project>
