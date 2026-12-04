@@ -113,6 +113,33 @@
                                Foreground="{StaticResource InfoBrush}"
                                Visibility="{Binding HasNotice, Converter={StaticResource VisibleIf}}" />
 
+                    <!-- repository-wide settings, above the per-branch rows -->
+                    <Expander Margin="0,8,0,0" Header="{l:T SecRepoPushSettings}"
+                              IsExpanded="{Binding IsRepoSettingsExpanded}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Text="{l:T PushRemote}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                            <ComboBox Grid.Row="0" Grid.Column="1" ItemsSource="{Binding PushRemoteOptions}"
+                                      SelectedItem="{Binding SelectedPushRemote}" DisplayMemberPath="Label" />
+                            <TextBlock Grid.Row="1" Text="{l:T PushScopeLabel}" VerticalAlignment="Center" Margin="0,8,12,0" />
+                            <ComboBox Grid.Row="1" Grid.Column="1" Margin="0,8,0,0" ItemsSource="{Binding ScopeOptions}"
+                                      SelectedItem="{Binding SelectedScope}" DisplayMemberPath="Label" />
+                            <ui:ToggleSwitch Grid.Row="2" Grid.ColumnSpan="2" Margin="0,12,0,0"
+                                             IsChecked="{Binding SkipPushCheck}" Content="{l:T SkipPushCheck}" />
+                            <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Margin="0,4,0,0" Text="{l:T SkipPushCheckHint}"
+                                       Style="{StaticResource Muted}" TextTrimming="None" TextWrapping="Wrap" />
+                        </Grid>
+                    </Expander>
+
                     <ItemsControl Margin="0,6,0,0" ItemsSource="{Binding Branches}" Focusable="False">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:BranchRowViewModel}">
@@ -165,35 +192,6 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                </StackPanel>
-            </Border>
-
-            <!-- repository push settings -->
-            <Border Style="{StaticResource Card}" Margin="0,10,0,0">
-                <StackPanel>
-                    <TextBlock Text="{l:T SecPushSettings}" Style="{StaticResource SectionTitle}" />
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-                        <TextBlock Grid.Row="0" Text="{l:T PushRemote}" VerticalAlignment="Center" Margin="0,0,12,0" />
-                        <ComboBox Grid.Row="0" Grid.Column="1" ItemsSource="{Binding PushRemoteOptions}"
-                                  SelectedItem="{Binding SelectedPushRemote}" DisplayMemberPath="Label" />
-                        <TextBlock Grid.Row="1" Text="{l:T PushScopeLabel}" VerticalAlignment="Center" Margin="0,8,12,0" />
-                        <ComboBox Grid.Row="1" Grid.Column="1" Margin="0,8,0,0" ItemsSource="{Binding ScopeOptions}"
-                                  SelectedItem="{Binding SelectedScope}" DisplayMemberPath="Label" />
-                        <ui:ToggleSwitch Grid.Row="2" Grid.ColumnSpan="2" Margin="0,12,0,0"
-                                         IsChecked="{Binding SkipPushCheck}" Content="{l:T SkipPushCheck}" />
-                        <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Margin="0,4,0,0" Text="{l:T SkipPushCheckHint}"
-                                   Style="{StaticResource Muted}" TextTrimming="None" TextWrapping="Wrap" />
-                    </Grid>
                 </StackPanel>
             </Border>
 

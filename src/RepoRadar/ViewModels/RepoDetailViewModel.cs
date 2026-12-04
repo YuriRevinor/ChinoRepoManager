@@ -37,6 +37,9 @@ public sealed partial class RepoDetailViewModel : ObservableObject
         ];
         _selectedScope = ScopeOptions.First(o => o.Value == settings?.PushScope);
         _skipPushCheck = settings?.SkipPushCheck == true;
+        // Open when this repository has its own values, unless the user already chose.
+        _isRepoSettingsExpanded = owner.RepoSettingsExpanded ??
+            (settings is not null && (!string.IsNullOrWhiteSpace(settings.PushRemote) || settings.PushScope is not null || settings.SkipPushCheck));
 
         OwnTags = item.Tags.Where(t => !t.Inherited).ToList();
         InheritedTags = item.Tags.Where(t => t.Inherited).ToList();
@@ -108,6 +111,12 @@ public sealed partial class RepoDetailViewModel : ObservableObject
     [ObservableProperty] private Option<string?> _selectedPushRemote;
     [ObservableProperty] private Option<PushScope?> _selectedScope;
     [ObservableProperty] private bool _skipPushCheck;
+    [ObservableProperty] private bool _isRepoSettingsExpanded;
+
+    partial void OnIsRepoSettingsExpandedChanged(bool value)
+    {
+        if (_ready) Owner.RepoSettingsExpanded = value;
+    }
 
     partial void OnSelectedPushRemoteChanged(Option<string?> value)
     {

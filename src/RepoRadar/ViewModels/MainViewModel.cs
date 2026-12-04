@@ -52,6 +52,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     public AppConfig Config { get; }
     public string? GitExtensionsExe { get; private set; }
+
+    /// <summary>The user's last choice for the detail panel's repository settings section (this run only).</summary>
+    public bool? RepoSettingsExpanded { get; set; }
     public string? GitDisplayPath => _git?.Install.DisplayPath;
 
     public ObservableCollection<NavEntry> StatusNav { get; } = [];
