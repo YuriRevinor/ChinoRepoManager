@@ -11,7 +11,7 @@ public static class Strings
         ["TipCheckRemote"] = ("用 git ls-remote 只读比对远端分支，不下载任何内容", "Compare with remote branches using read-only git ls-remote; nothing is downloaded"),
         ["Stop"] = ("停止", "Stop"),
         ["Settings"] = ("设置", "Settings"),
-        ["OnlyIssues"] = ("仅显示有问题", "Only issues"),
+        ["OnlyIssues"] = ("仅显示需处理", "Only issues"),
         ["GroupByTag"] = ("按标签分组", "Group by tag"),
         ["SearchPlaceholder"] = ("搜索名称、路径或分支（Ctrl+F）", "Search name, path or branch (Ctrl+F)"),
         ["ColRepo"] = ("仓库", "Repository"),
@@ -42,8 +42,8 @@ public static class Strings
 
         // ---------------------------------------------------------------- side bar
         ["NavAll"] = ("全部", "All"),
-        ["NavIssues"] = ("有问题", "Needs attention"),
-        ["NavUntagged"] = ("未打标签", "Untagged"),
+        ["NavIssues"] = ("需处理", "Needs attention"),
+        ["NavUntagged"] = ("无标签", "Untagged"),
         ["NavTags"] = ("标签", "TAGS"),
 
         // ---------------------------------------------------------------- context menu / buttons
@@ -66,7 +66,7 @@ public static class Strings
         ["KindSubmodule"] = ("子模块", "submodule"),
         ["KindWorktree"] = ("worktree", "worktree"),
         ["KindNested"] = ("嵌套仓库", "nested"),
-        ["ChildIssues"] = ("子项 {0} 个问题", "{0} below need attention"),
+        ["ChildIssues"] = ("子项 {0} 个需处理", "{0} below need attention"),
         ["OpMerging"] = ("合并中", "Merging"),
         ["OpRebasing"] = ("变基中", "Rebasing"),
         ["OpCherryPicking"] = ("cherry-pick 中", "Cherry-picking"),
