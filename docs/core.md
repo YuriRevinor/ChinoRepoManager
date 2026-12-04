@@ -42,7 +42,7 @@
 | `hiddenRepos` | 空 | 已从列表移除的仓库路径；它们以及扫描到的下层仓库都不显示 |
 | `excludes` | node_modules 等 | 黑名单 glob |
 | `tags` | 空 | 标签定义（名称、颜色） |
-| `repos` | 空 | 按仓库路径的设置：`tags`、`pushScope`、`pushRemote`、`branchTargets`、`skipPushCheck`；空条目保存时自动删除 |
+| `repos` | 空 | 按仓库路径的设置：`tags`、`pushScope`、`pushRemote`、`branchTargets`、`skipPushCheck`、`displayName`（只在本程序显示的名字）；空条目保存时自动删除 |
 | `ui` | | 窗口位置大小、筛选开关、列表 / 卡片视图（`cardView`）、折叠状态 |
 
 读取失败时把原文件另存为 `config.yaml.broken` 并使用默认值。

@@ -107,6 +107,7 @@ public sealed class AppConfig
         {
             if (string.IsNullOrWhiteSpace(k) || v is null) continue;
             v.Tags ??= [];
+            v.DisplayName = string.IsNullOrWhiteSpace(v.DisplayName) ? null : v.DisplayName.Trim();
             v.BranchTargets ??= new Dictionary<string, string>(StringComparer.Ordinal);
             repos[PathUtil.Normalize(k)] = v;
         }
@@ -192,10 +193,13 @@ public sealed class RepoSettings
     /// <summary>Do not report unpushed commits for this repository (e.g. a local-only repo).</summary>
     public bool SkipPushCheck { get; set; }
 
+    /// <summary>Name shown in RepoRadar only; null = the folder name.</summary>
+    public string? DisplayName { get; set; }
+
     [YamlIgnore, JsonIgnore]
     public bool IsEmpty =>
         Tags.Count == 0 && PushScope is null && string.IsNullOrEmpty(PushRemote) &&
-        BranchTargets.Count == 0 && !SkipPushCheck;
+        BranchTargets.Count == 0 && !SkipPushCheck && DisplayName is null;
 }
 
 public sealed class UiState

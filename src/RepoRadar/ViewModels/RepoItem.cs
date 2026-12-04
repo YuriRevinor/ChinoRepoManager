@@ -40,8 +40,19 @@ public sealed partial class RepoItem : ObservableObject
     public bool HasChildren => Children.Count > 0;
     public double IndentWidth => Level * 20;
 
+    /// <summary>The name set in RepoRadar, or else <see cref="DefaultName"/>.</summary>
+    public string Name => DisplayName ?? DefaultName;
+
+    /// <summary>Name given in RepoRadar only (repository settings); null when none.</summary>
+    public string? DisplayName { get; private set; }
+
+    public bool HasDisplayName => DisplayName is not null;
+
+    /// <summary>Tooltip of a renamed repository: its original name.</summary>
+    public string? NameTip => DisplayName is null ? null : Loc.F("OriginalName", DefaultName);
+
     /// <summary>Folder name; children inside their parent show the relative path (e.g. libs/core).</summary>
-    public string Name
+    public string DefaultName
     {
         get
         {
@@ -110,6 +121,7 @@ public sealed partial class RepoItem : ObservableObject
     public bool Matches(string search) =>
         search.Length == 0 ||
         Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+        DefaultName.Contains(search, StringComparison.OrdinalIgnoreCase) ||
         Path.Contains(search, StringComparison.OrdinalIgnoreCase) ||
         BranchText.Contains(search, StringComparison.OrdinalIgnoreCase);
 
@@ -118,6 +130,7 @@ public sealed partial class RepoItem : ObservableObject
         var cfg = Owner.Config;
         var s = Status;
         var settings = cfg.FindRepo(Path);
+        DisplayName = settings?.DisplayName;
 
         // tags: own + inherited from the scan root
         var tags = new List<TagChip>();

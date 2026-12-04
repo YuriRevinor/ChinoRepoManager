@@ -263,6 +263,9 @@ public sealed class IntegrationTests : IDisposable
         };
         cfg.GetOrAddRepo(@"e:\code\app\").Tags.Add("work");
         cfg.GetOrAddRepo(@"E:\code\empty");
+        cfg.GetOrAddRepo(@"E:\code\blank").DisplayName = "   "; // only whitespace: treated as unset
+        cfg.GetOrAddRepo(@"E:\code\named").DisplayName = " My tool ";
+        cfg.Normalize();
         ConfigStore.SaveConfig(cfg);
 
         var file = Path.Combine(_tmp, "config.yaml");
@@ -275,7 +278,8 @@ public sealed class IntegrationTests : IDisposable
         var (loaded, error) = ConfigStore.LoadConfig();
         Assert.Null(error);
         Assert.Equal("en-US", loaded.Language);
-        Assert.Single(loaded.Repos); // the empty entry was dropped
+        Assert.Equal(2, loaded.Repos.Count); // the empty and blank entries were dropped
+        Assert.Equal("My tool", loaded.FindRepo(@"e:\code\NAMED")!.DisplayName);
         Assert.NotNull(loaded.FindRepo(@"E:\CODE\app"));
         var added = Assert.Single(loaded.Repositories); // normalised and de-duplicated
         Assert.Equal(@"D:\misc\tool", added.Path);

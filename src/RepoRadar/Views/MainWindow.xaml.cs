@@ -108,6 +108,11 @@ public partial class MainWindow
             _vm.OpenCommand.Execute(item);
             e.Handled = true;
         }
+        else if (e.Key == Key.F2 && _vm.SelectedItem is { } renamed)
+        {
+            _vm.RenameRepoCommand.Execute(renamed);
+            e.Handled = true;
+        }
     }
 
     /// <summary>

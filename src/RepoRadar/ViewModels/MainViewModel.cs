@@ -836,6 +836,19 @@ public sealed partial class MainViewModel : ObservableObject
         return dialog.TagName;
     }
 
+    /// <summary>Gives a repository a name shown in RepoRadar only; empty or the original name clears it.</summary>
+    [RelayCommand]
+    private void RenameRepo(RepoItem? item)
+    {
+        if (item is null) return;
+        var dialog = new Views.RenameWindow(item) { Owner = Application.Current.MainWindow };
+        if (dialog.ShowDialog() != true) return;
+        var name = dialog.NewName;
+        Config.GetOrAddRepo(item.Path).DisplayName =
+            name.Length == 0 || name == item.DefaultName ? null : name;
+        _ = OnRepoSettingsChangedAsync(item, reinspect: false);
+    }
+
     /// <summary>Context menu: creates a tag and puts it on the given repositories at once.</summary>
     public void NewTagFor(IReadOnlyList<RepoItem> items)
     {

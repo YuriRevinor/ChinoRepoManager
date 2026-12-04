@@ -56,6 +56,10 @@
                 <MenuItem.Icon><ui:SymbolIcon Symbol="Copy24" /></MenuItem.Icon>
             </MenuItem>
             <Separator />
+            <MenuItem Header="{l:T MenuRename}" InputGestureText="F2"
+                      Command="{Binding Item.Owner.RenameRepoCommand}" CommandParameter="{Binding Item}">
+                <MenuItem.Icon><ui:SymbolIcon Symbol="Rename24" /></MenuItem.Icon>
+            </MenuItem>
             <!-- filled in OnRepoMenuOpening; the placeholder makes it a sub menu -->
             <MenuItem Header="{l:T MenuTags}" Tag="TagsMenu">
                 <MenuItem.Icon><ui:SymbolIcon Symbol="Tag24" /></MenuItem.Icon>
@@ -124,7 +128,7 @@
                                      Visibility="{Binding Item.IsBusy, Converter={StaticResource VisibleIf}}" />
                     <StackPanel VerticalAlignment="Center" Margin="0,5">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="{Binding Item.Name}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding Item.Name}" ToolTip="{Binding Item.NameTip}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                             <Border Margin="8,1,0,0" Padding="5,0,5,1" CornerRadius="3" VerticalAlignment="Center"
                                     Background="{StaticResource NeutralSoftBrush}"
                                     Visibility="{Binding Item.KindLabel, Converter={StaticResource VisibleIf}}">
@@ -379,7 +383,7 @@
                                                 <TextBlock Text="{Binding Item.KindLabel}" FontSize="11"
                                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                             </Border>
-                                            <TextBlock Text="{Binding Item.Name}" FontSize="14" FontWeight="SemiBold"
+                                            <TextBlock Text="{Binding Item.Name}" ToolTip="{Binding Item.NameTip}" FontSize="14" FontWeight="SemiBold"
                                                        TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                         </DockPanel>
                                         <TextBlock Text="{Binding Item.Path}" Style="{StaticResource Muted}" Margin="0,3,0,0"
