@@ -140,6 +140,14 @@
     </Style>
 
     <!-- List rows: rounded hover / selection without the default chrome -->
+    <!-- Light text-and-icon button for secondary actions in a row -->
+    <Style x:Key="ToolbarButton" TargetType="Button" BasedOn="{StaticResource FlatButton}">
+        <Setter Property="Padding" Value="8,5" />
+        <Setter Property="Margin" Value="0,0,4,0" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+    </Style>
+
     <Style x:Key="RowContainer" TargetType="ListBoxItem">
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="Padding" Value="0" />

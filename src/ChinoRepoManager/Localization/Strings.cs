@@ -74,6 +74,7 @@ public static class Strings
         ["MenuOpenTerminal"] = ("打开终端", "Open terminal"),
         ["MenuOpenRemote"] = ("在浏览器中打开 {0}", "Open {0} in browser"),
         ["MenuOpenOtherRemotes"] = ("打开其他远端", "Open other remotes"),
+        ["MenuOpenRemotes"] = ("在浏览器中打开远端", "Open remotes in browser"),
         ["BtnOtherRemotes"] = ("其他远端", "Other remotes"),
         ["BtnRemotePages"] = ("远端网页", "Remote pages"),
         ["BadUrl"] = ("无法打开地址：{0}", "Cannot open address: {0}"),
@@ -96,6 +97,8 @@ public static class Strings
         ["BtnCommit"] = ("提交", "Commit"),
         ["BtnPush"] = ("推送", "Push"),
         ["BtnPull"] = ("拉取", "Pull"),
+        ["BtnFolder"] = ("文件夹", "Folder"),
+        ["BtnTerminal"] = ("终端", "Terminal"),
         ["TipFetch"] = ("git fetch --all：更新远端跟踪分支，得到准确的领先/落后数", "git fetch --all: update remote-tracking branches for exact ahead/behind counts"),
 
         // ---------------------------------------------------------------- kinds, chips, severity
@@ -230,6 +233,8 @@ public static class Strings
         ["DefaultTags"] = ("默认标签", "Default tags"),
         ["DefaultTagsHint"] = ("用逗号分隔，例如：工作, 客户A", "Comma separated, e.g. work, client-a"),
         ["AddedReposTitle"] = ("直接添加的仓库", "Added repositories"),
+        ["TagAddedRepos"] = ("添加时加上左侧选中的标签", "Give added repositories the tag selected on the left"),
+        ["TagAddedReposHint"] = ("在主窗口添加仓库（工具栏、拖放）时，如果左侧选中的是某个标签，新仓库自动带上它。", "When you add repositories in the main window (tool bar, drag and drop) while a tag is selected on the left, they get that tag."),
         ["AddedReposHint"] = ("这些仓库不经扫描直接显示，排除规则对它们无效。只看仓库本身，不查找嵌套仓库；子模块默认不显示，可逐个打开。", "These are listed without scanning, and exclude rules do not apply to them. Only the repository itself is checked, no nested repositories; submodules are off unless you turn them on."),
         ["AddReposButton"] = ("添加仓库…", "Add repositories…"),
         ["ShowSubmodules"] = ("显示子模块", "Show submodules"),

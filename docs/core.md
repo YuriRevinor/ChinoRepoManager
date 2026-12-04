@@ -34,6 +34,7 @@
 | `gitPath`、`gitExtensionsPath` | 空 | 空表示自动探测 |
 | `maxParallelism` | 0 | 0 = 自动（CPU 核数，限制在 2–16） |
 | `refreshOnStartup` | true | 启动时自动做一次本地刷新 |
+| `tagAddedRepos` | true | 在主窗口直接添加仓库时，加上左侧选中的标签 |
 | `countUntracked`、`countStash` | true | 未跟踪文件、stash 是否算"未提交"；被 ignore 的文件永远不算 |
 | `pushScope` | `AllBranches` | 检查所有本地分支或仅当前分支，可按仓库覆盖 |
 | `remoteCheckIntervalMinutes` | 0 | 定时远端检查，0 = 只手动 |
@@ -124,3 +125,4 @@
 | [ui/002-20261205-直接添加仓库](ui/002-20261205-直接添加仓库.md) | （跨模块）`repositories`、`hiddenRepos`、`RebuildAsync` |
 | [ui/003-20261205-侧栏筛选与上游更新](ui/003-20261205-侧栏筛选与上游更新.md) | （跨模块）`HasUpstreamUpdates`；`skipPushCheck` 改为只不报告未推送 |
 | [ui/008-20261205-浏览器打开远程仓库](ui/008-20261205-浏览器打开远程仓库.md) | （跨模块）读取远端时记录 GitHub 首页地址（`GitHubRemote`、`RepoStatus.GitHubPages`） |
+| [ui/011-20261205-添加仓库带上选中标签](ui/011-20261205-添加仓库带上选中标签.md) | （跨模块）配置项 `tagAddedRepos` |

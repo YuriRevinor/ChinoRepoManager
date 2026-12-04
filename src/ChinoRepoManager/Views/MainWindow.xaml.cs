@@ -118,8 +118,8 @@ public partial class MainWindow
     private const string RemoteItemTag = "RemotePage";
 
     /// <summary>
-    /// Puts "open in browser" entries for the clicked repository's GitHub remotes before "Copy path": origin
-    /// as one entry with the other remotes in a sub menu, or, without origin, one entry per remote.
+    /// Puts "open in browser" entries for the clicked repository's GitHub remotes before "Copy path": one entry
+    /// each for origin and the remotes its push settings name, the other remotes in a sub menu.
     /// </summary>
     private void BuildRemoteItems(ContextMenu menu, RepoItem item)
     {
@@ -127,21 +127,17 @@ public partial class MainWindow
             menu.Items.Remove(old);
         if (menu.Items.OfType<MenuItem>().FirstOrDefault(m => Equals(m.Tag, "CopyPathItem")) is not { } anchor) return;
 
-        var (origin, others) = RemotePage.Split(item.Status?.GitHubPages);
-        var entries = new List<MenuItem>();
-        if (origin is not null)
+        var (pinned, others) = RemotePage.Split(item.Status?.GitHubPages, _vm.Config.FindRepo(item.Path));
+        var entries = pinned.Select(p => RemoteItem(Loc.F("MenuOpenRemote", p.Name), p)).ToList();
+        if (others.Count > 0)
         {
-            entries.Add(RemoteItem(Loc.F("MenuOpenRemote", origin.Name), origin));
-            if (others.Count > 0)
+            var sub = new MenuItem
             {
-                var sub = new MenuItem { Header = Loc.Get("MenuOpenOtherRemotes"), Tag = RemoteItemTag, Icon = GlobeIcon() };
-                foreach (var page in others) sub.Items.Add(RemoteItem(page.Name, page));
-                entries.Add(sub);
-            }
-        }
-        else
-        {
-            entries.AddRange(others.Select(p => RemoteItem(Loc.F("MenuOpenRemote", p.Name), p)));
+                Header = Loc.Get(pinned.Count > 0 ? "MenuOpenOtherRemotes" : "MenuOpenRemotes"),
+                Tag = RemoteItemTag, Icon = GlobeIcon(),
+            };
+            foreach (var page in others) sub.Items.Add(RemoteItem(page.Name, page));
+            entries.Add(sub);
         }
 
         var at = menu.Items.IndexOf(anchor);
@@ -174,6 +170,19 @@ public partial class MainWindow
         IReadOnlyList<RepoItem> targets = selected.Contains(clicked) ? selected : [clicked];
         tagsMenu.Header = targets.Count > 1 ? Loc.F("MenuTagsMany", targets.Count) : Loc.Get("MenuTags");
 
+        // Ticking a tag keeps the menu open, so the changes are collected and saved together when it closes:
+        // saving rebuilds the list, which would take the menu's owner away under it.
+        var pending = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        _flushTags = () =>
+        {
+            if (pending.Count == 0) return;
+            var changes = new Dictionary<string, bool>(pending, StringComparer.OrdinalIgnoreCase);
+            pending.Clear();
+            KeepSelection(list, targets, () => _vm.SetRepoTags(targets, changes));
+        };
+        menu.Closed -= OnRepoMenuClosed;
+        menu.Closed += OnRepoMenuClosed;
+
         tagsMenu.Items.Clear();
         foreach (var def in _vm.Config.Tags)
         {
@@ -182,12 +191,13 @@ public partial class MainWindow
                 .Select(i => i.Tags.FirstOrDefault(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase)))
                 .ToList();
             var have = chips.Count(c => c is not null);
+            var brush = _vm.TagBrush(name);
             var entry = new MenuItem
             {
-                Header = TagHeader(name, _vm.TagBrush(name),
-                    have > 0 && have < targets.Count ? $"{have}/{targets.Count}" : null),
+                Header = TagHeader(name, brush, have > 0 && have < targets.Count ? $"{have}/{targets.Count}" : null),
                 IsCheckable = true,
                 IsChecked = have == targets.Count,
+                StaysOpenOnClick = true,
             };
             if (chips.All(c => c is { Inherited: true }))
             {
@@ -196,7 +206,16 @@ public partial class MainWindow
                 entry.ToolTip = Loc.Get("TagInheritedTip");
                 ToolTipService.SetShowOnDisabled(entry, true);
             }
-            entry.Click += (_, _) => KeepSelection(list, targets, () => _vm.ToggleRepoTag(targets, name));
+            entry.Click += (_, _) =>
+            {
+                // Same rule as before: tagged everywhere -> take it off all of them, otherwise put it on all of them.
+                var all = pending.TryGetValue(name, out var add) ? add : have == targets.Count;
+                var next = !all;
+                if (next == (have == targets.Count) && (have == 0 || have == targets.Count)) pending.Remove(name);
+                else pending[name] = next;
+                entry.IsChecked = next;
+                entry.Header = TagHeader(name, brush, null);
+            };
             tagsMenu.Items.Add(entry);
         }
         if (tagsMenu.Items.Count > 0) tagsMenu.Items.Add(new Separator());
@@ -205,8 +224,22 @@ public partial class MainWindow
             Header = Loc.Get("MenuNewTag"),
             Icon = new Wpf.Ui.Controls.SymbolIcon { Symbol = Wpf.Ui.Controls.SymbolRegular.TagMultiple24 },
         };
-        create.Click += (_, _) => KeepSelection(list, targets, () => _vm.NewTagFor(targets));
+        create.Click += (_, _) =>
+        {
+            _flushTags?.Invoke();
+            KeepSelection(list, targets, () => _vm.NewTagFor(targets));
+        };
         tagsMenu.Items.Add(create);
+    }
+
+    /// <summary>Saves the tag changes made in the repository menu that just closed.</summary>
+    private Action? _flushTags;
+
+    private void OnRepoMenuClosed(object sender, RoutedEventArgs e)
+    {
+        var flush = _flushTags;
+        _flushTags = null;
+        flush?.Invoke();
     }
 
     /// <summary>Runs a change that rebuilds the list, then selects the same repositories again.</summary>

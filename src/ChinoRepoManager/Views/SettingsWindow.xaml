@@ -170,6 +170,8 @@
                             <StackPanel>
                                 <TextBlock Text="{l:T AddedReposTitle}" Style="{StaticResource SectionTitle}" />
                                 <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10" Text="{l:T AddedReposHint}" />
+                                <ui:ToggleSwitch Margin="0,0,0,4" IsChecked="{Binding TagAddedRepos}" Content="{l:T TagAddedRepos}" />
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10" Text="{l:T TagAddedReposHint}" />
                                 <ui:Button HorizontalAlignment="Left" Margin="0,0,0,10" Appearance="Primary"
                                            Icon="{ui:SymbolIcon AddSquare24}" Content="{l:T AddReposButton}"
                                            Command="{Binding AddAddedReposCommand}" />

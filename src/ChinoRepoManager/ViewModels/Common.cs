@@ -1,4 +1,5 @@
 using System.Windows.Media;
+using ChinoRepoManager.Core.Config;
 
 namespace ChinoRepoManager.ViewModels;
 
@@ -21,20 +22,32 @@ public sealed record TagChip(string Name, Brush Brush, bool Inherited);
 public sealed record RemotePage(string Name, string Url)
 {
     /// <summary>
-    /// Splits a repository's pages into origin and the rest. Without origin there is no main page and every
-    /// remote is in the rest.
+    /// Splits a repository's pages into the ones shown on their own and the rest. Shown on their own: origin,
+    /// then the remotes the repository's push settings name (its push remote and the remote of each branch's
+    /// push target), by name. The rest, sorted by name, always stay in the list of others, even a single one.
     /// </summary>
-    public static (RemotePage? Origin, IReadOnlyList<RemotePage> Others) Split(IReadOnlyDictionary<string, string>? pages)
+    public static (IReadOnlyList<RemotePage> Pinned, IReadOnlyList<RemotePage> Others) Split(
+        IReadOnlyDictionary<string, string>? pages, RepoSettings? settings)
     {
-        if (pages is null || pages.Count == 0) return (null, []);
-        RemotePage? origin = pages.TryGetValue("origin", out var url) ? new("origin", url) : null;
-        var others = pages
-            .Where(p => p.Key != "origin")
+        if (pages is null || pages.Count == 0) return ([], []);
+
+        var named = new HashSet<string>(StringComparer.Ordinal);
+        if (settings?.PushRemote is { Length: > 0 } pushRemote) named.Add(pushRemote);
+        foreach (var target in settings?.BranchTargets.Values ?? Enumerable.Empty<string>())
+            if (RemoteOf(target, pages.Keys) is { } remote) named.Add(remote);
+
+        var sorted = pages
             .OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase)
             .Select(p => new RemotePage(p.Key, p.Value))
             .ToList();
-        return (origin, others);
+        var pinned = sorted.Where(p => p.Name == "origin").Concat(sorted.Where(p => p.Name != "origin" && named.Contains(p.Name))).ToList();
+        var others = sorted.Where(p => !pinned.Contains(p)).ToList();
+        return (pinned, others);
     }
+
+    /// <summary>The remote of a "remote/branch" push target; the longest matching name wins, as remote names may hold '/'.</summary>
+    private static string? RemoteOf(string target, IEnumerable<string> remotes) =>
+        remotes.Where(r => target.StartsWith(r + "/", StringComparison.Ordinal)).MaxBy(r => r.Length);
 }
 
 /// <summary>An entry of a combo box: a value with its display text.</summary>

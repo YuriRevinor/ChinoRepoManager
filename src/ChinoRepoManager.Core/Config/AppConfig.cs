@@ -34,6 +34,9 @@ public sealed class AppConfig
 
     public bool RefreshOnStartup { get; set; } = true;
 
+    /// <summary>Repositories added from the main window get the tag selected in its side bar.</summary>
+    public bool TagAddedRepos { get; set; } = true;
+
     /// <summary>Untracked files count as uncommitted changes (ignored files never do).</summary>
     public bool CountUntracked { get; set; } = true;
 

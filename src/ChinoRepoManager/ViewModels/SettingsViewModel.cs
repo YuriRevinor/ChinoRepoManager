@@ -43,6 +43,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _gitExtensionsPath = config.GitExtensionsPath ?? "";
         _maxParallelism = config.MaxParallelism;
         _refreshOnStartup = config.RefreshOnStartup;
+        _tagAddedRepos = config.TagAddedRepos;
         _countUntracked = config.CountUntracked;
         _countStash = config.CountStash;
         _pushScope = Scopes.First(s => s.Value == config.PushScope);
@@ -86,6 +87,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string _gitExtensionsPath;
     [ObservableProperty] private double? _maxParallelism;
     [ObservableProperty] private bool _refreshOnStartup;
+    [ObservableProperty] private bool _tagAddedRepos;
     [ObservableProperty] private bool _countUntracked;
     [ObservableProperty] private bool _countStash;
     [ObservableProperty] private Option<PushScope> _pushScope;
@@ -263,6 +265,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _config.GitExtensionsPath = string.IsNullOrWhiteSpace(GitExtensionsPath) ? null : GitExtensionsPath.Trim();
         _config.MaxParallelism = (int)Math.Max(0, MaxParallelism ?? 0);
         _config.RefreshOnStartup = RefreshOnStartup;
+        _config.TagAddedRepos = TagAddedRepos;
         _config.CountUntracked = CountUntracked;
         _config.CountStash = CountStash;
         _config.PushScope = PushScope.Value;

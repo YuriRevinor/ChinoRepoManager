@@ -468,6 +468,8 @@ public sealed partial class MainViewModel : ObservableObject
         }
         var rejected = new List<string>();
         string? last = null;
+        // The tag the side bar shows, so the new repository stays in view.
+        var tag = Config.TagAddedRepos && SelectedTag is { Kind: NavKind.Tag, TagName: { } selected } ? selected : null;
         foreach (var folder in folders)
         {
             if (!IsRepoRoot(folder))
@@ -478,6 +480,11 @@ public sealed partial class MainViewModel : ObservableObject
             var path = PathUtil.Normalize(folder);
             Config.HiddenRepos.RemoveAll(h => PathUtil.Same(h, path));
             if (Config.FindAdded(path) is null) Config.Repositories.Add(new AddedRepo { Path = path });
+            if (tag is not null)
+            {
+                var tags = Config.GetOrAddRepo(path).Tags;
+                if (!tags.Contains(tag, StringComparer.OrdinalIgnoreCase)) tags.Add(tag);
+            }
             last = path;
         }
         if (rejected.Count > 0) ShowBanner(InfoBarSeverity.Warning, Loc.F("NotRepoRoot", string.Join("\n", rejected)));
@@ -867,21 +874,20 @@ public sealed partial class MainViewModel : ObservableObject
         _ = OnRepoSettingsChangedAsync(items[0], reinspect: false);
     }
 
-    /// <summary>
-    /// Context menu: when every repository already has the tag, removes it (their own copies) from all;
-    /// otherwise adds it to those that lack it.
-    /// </summary>
-    public void ToggleRepoTag(IReadOnlyList<RepoItem> items, string name)
+    /// <summary>Applies tag changes to the repositories together: true puts the tag on all of them, false takes it off all.</summary>
+    public void SetRepoTags(IReadOnlyList<RepoItem> items, IReadOnlyDictionary<string, bool> changes)
     {
-        if (items.Count == 0) return;
-        var remove = items.All(i => i.TagNames.Contains(name));
+        if (items.Count == 0 || changes.Count == 0) return;
         foreach (var item in items)
         {
             var tags = Config.GetOrAddRepo(item.Path).Tags;
-            if (remove)
-                tags.RemoveAll(t => string.Equals(t, name, StringComparison.OrdinalIgnoreCase));
-            else if (!tags.Contains(name, StringComparer.OrdinalIgnoreCase))
-                tags.Add(name);
+            foreach (var (name, add) in changes)
+            {
+                if (!add)
+                    tags.RemoveAll(t => string.Equals(t, name, StringComparison.OrdinalIgnoreCase));
+                else if (!tags.Contains(name, StringComparer.OrdinalIgnoreCase))
+                    tags.Add(name);
+            }
         }
         _ = OnRepoSettingsChangedAsync(items[0], reinspect: false);
     }

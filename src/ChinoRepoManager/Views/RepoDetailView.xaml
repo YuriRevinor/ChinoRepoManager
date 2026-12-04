@@ -36,9 +36,19 @@
                              Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     <TextBlock Margin="0,4,0,0" Text="{Binding Item.NameTip}" Style="{StaticResource Muted}"
                                Visibility="{Binding Item.HasDisplayName, Converter={StaticResource VisibleIf}}" />
-                    <TextBlock Margin="0,4,0,0" Text="{Binding ScannedText}" Style="{StaticResource Muted}" />
+                    <!-- scan time, with the button that redoes it -->
+                    <StackPanel Margin="0,2,0,0" Orientation="Horizontal">
+                        <TextBlock Text="{Binding ScannedText}" Style="{StaticResource Muted}" VerticalAlignment="Center" />
+                        <Button Style="{StaticResource FlatButton}" Width="24" Height="24" Margin="4,0,0,0"
+                                ToolTip="{l:T MenuRefreshOne}"
+                                Command="{Binding Owner.RefreshOneCommand}" CommandParameter="{Binding Item}">
+                            <ui:SymbolIcon Symbol="ArrowSync20" FontSize="14" HorizontalAlignment="Center"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </Button>
+                    </StackPanel>
 
-                    <WrapPanel Margin="0,12,0,0">
+                    <!-- Git Extensions -->
+                    <WrapPanel Margin="0,10,0,0">
                         <ui:Button Appearance="Primary" Icon="{ui:SymbolIcon Open24}" Content="Git Extensions" Margin="0,0,6,6"
                                    Command="{Binding Owner.OpenCommand}" CommandParameter="{Binding Item}"
                                    ToolTip="{l:T MenuOpenGitExt}" />
@@ -48,25 +58,54 @@
                                    Command="{Binding Owner.GitExtPushCommand}" CommandParameter="{Binding Item}" />
                         <ui:Button Icon="{ui:SymbolIcon ArrowDownload24}" Content="{l:T BtnPull}" Margin="0,0,6,6"
                                    Command="{Binding Owner.GitExtPullCommand}" CommandParameter="{Binding Item}" />
-                        <ui:Button Icon="{ui:SymbolIcon FolderOpen24}" Margin="0,0,6,6" ToolTip="{l:T MenuOpenFolder}"
-                                   Command="{Binding Owner.OpenFolderCommand}" CommandParameter="{Binding Item}" />
-                        <ui:Button Icon="{ui:SymbolIcon WindowConsole20}" Margin="0,0,6,6" ToolTip="{l:T MenuOpenTerminal}"
-                                   Command="{Binding Owner.OpenTerminalCommand}" CommandParameter="{Binding Item}" />
-                        <ui:Button Icon="{ui:SymbolIcon Globe24}" Content="{Binding MainPage.Name}" Margin="0,0,6,6"
-                                   ToolTip="{Binding MainPage.Url}"
-                                   Visibility="{Binding HasMainPage, Converter={StaticResource VisibleIf}}"
-                                   Command="{Binding Owner.OpenUrlCommand}" CommandParameter="{Binding MainPage.Url}" />
-                        <ui:Button Icon="{ui:SymbolIcon Globe24}" Margin="0,0,6,6" Click="OnMorePagesClick"
-                                   Visibility="{Binding HasMorePages, Converter={StaticResource VisibleIf}}">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="{Binding MorePagesLabel}" VerticalAlignment="Center" />
-                                <ui:SymbolIcon Symbol="ChevronDown16" FontSize="12" Margin="6,1,0,0" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </ui:Button>
-                        <ui:Button Icon="{ui:SymbolIcon ArrowSync24}" Margin="0,0,6,6" ToolTip="{l:T MenuRefreshOne}"
-                                   Command="{Binding Owner.RefreshOneCommand}" CommandParameter="{Binding Item}" />
                     </WrapPanel>
-                    <TextBlock Text="{l:T GitExtNotFound}" Style="{StaticResource Muted}" TextWrapping="Wrap"
+
+                    <!-- open elsewhere: folder, terminal, GitHub pages -->
+                    <Border Margin="0,4,0,0" Padding="0,6,0,0" BorderThickness="0,1,0,0"
+                            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+                        <WrapPanel>
+                            <Button Style="{StaticResource ToolbarButton}" ToolTip="{l:T MenuOpenFolder}"
+                                    Command="{Binding Owner.OpenFolderCommand}" CommandParameter="{Binding Item}">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:SymbolIcon Symbol="FolderOpen20" FontSize="16" />
+                                    <TextBlock Text="{l:T BtnFolder}" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource ToolbarButton}" ToolTip="{l:T MenuOpenTerminal}"
+                                    Command="{Binding Owner.OpenTerminalCommand}" CommandParameter="{Binding Item}">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:SymbolIcon Symbol="WindowConsole20" FontSize="16" />
+                                    <TextBlock Text="{l:T BtnTerminal}" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <Border Width="1" Height="16" Margin="4,0,8,0" VerticalAlignment="Center"
+                                    Background="{DynamicResource CardStrokeColorDefaultBrush}"
+                                    Visibility="{Binding HasPages, Converter={StaticResource VisibleIf}}" />
+                            <ItemsControl ItemsSource="{Binding PinnedPages}" ItemsPanel="{StaticResource WrapPanelTemplate}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource ToolbarButton}" ToolTip="{Binding Url}"
+                                                Command="{Binding DataContext.Owner.OpenUrlCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding Url}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <ui:SymbolIcon Symbol="Globe20" FontSize="16" />
+                                                <TextBlock Text="{Binding Name}" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Style="{StaticResource ToolbarButton}" Click="OnMorePagesClick"
+                                    Visibility="{Binding HasMorePages, Converter={StaticResource VisibleIf}}">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:SymbolIcon Symbol="Globe20" FontSize="16" />
+                                    <TextBlock Text="{Binding MorePagesLabel}" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                    <ui:SymbolIcon Symbol="ChevronDown16" FontSize="12" Margin="4,1,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </WrapPanel>
+                    </Border>
+                    <TextBlock Margin="0,6,0,0" Text="{l:T GitExtNotFound}" Style="{StaticResource Muted}" TextWrapping="Wrap"
                                Foreground="{StaticResource WarningBrush}"
                                Visibility="{Binding HasGitExtensions, Converter={StaticResource VisibleIfNot}}" />
                 </StackPanel>

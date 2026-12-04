@@ -47,11 +47,9 @@ public sealed partial class RepoDetailViewModel : ObservableObject
             .Where(n => !item.TagNames.Contains(n))
             .Order(StringComparer.OrdinalIgnoreCase)
             .ToList();
-        // Origin gets its own button; so does a lone remote when there is no origin. The rest go in a drop-down.
-        var (origin, others) = RemotePage.Split(s?.GitHubPages);
-        MainPage = origin ?? (others.Count == 1 ? others[0] : null);
-        MorePages = MainPage is null || origin is not null ? others : [];
-        MorePagesLabel = Loc.Get(MainPage is null ? "BtnRemotePages" : "BtnOtherRemotes");
+        // Origin and the remotes the push settings name get buttons of their own; the rest go in a drop-down.
+        (PinnedPages, MorePages) = RemotePage.Split(s?.GitHubPages, settings);
+        MorePagesLabel = Loc.Get(PinnedPages.Count == 0 ? "BtnRemotePages" : "BtnOtherRemotes");
         _ready = true;
     }
 
@@ -69,9 +67,9 @@ public sealed partial class RepoDetailViewModel : ObservableObject
     public bool HasError => Error is not null;
     public bool HasGitExtensions => Owner.GitExtensionsExe is not null;
 
-    /// <summary>The remote whose page has a button of its own (origin, or the only remote).</summary>
-    public RemotePage? MainPage { get; }
-    public bool HasMainPage => MainPage is not null;
+    /// <summary>The remotes whose pages have buttons of their own.</summary>
+    public IReadOnlyList<RemotePage> PinnedPages { get; }
+    public bool HasPages => PinnedPages.Count > 0 || MorePages.Count > 0;
     /// <summary>The remotes listed in the drop-down button.</summary>
     public IReadOnlyList<RemotePage> MorePages { get; }
     public bool HasMorePages => MorePages.Count > 0;
