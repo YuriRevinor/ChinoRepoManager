@@ -40,8 +40,6 @@ public sealed partial class MainViewModel : ObservableObject
         Config = config;
         if (error is not null) ShowBanner(InfoBarSeverity.Error, Loc.F("ConfigBroken", error));
         EnsureTagDefinitions();
-        _onlyIssues = Config.Ui.OnlyIssues;
-        _groupByTag = Config.Ui.GroupByTag;
         _cardView = Config.Ui.CardView;
         Loc.Instance.LanguageChanged += (_, _) => OnLanguageChanged();
         _remoteTimer.Tick += async (_, _) =>
@@ -67,8 +65,6 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private RepoItem? _selectedItem;
     [ObservableProperty] private RepoDetailViewModel? _detail;
     [ObservableProperty] private string _searchText = "";
-    [ObservableProperty] private bool _onlyIssues;
-    [ObservableProperty] private bool _groupByTag;
     [ObservableProperty] private bool _cardView;
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private bool _progressIndeterminate;
@@ -95,18 +91,6 @@ public sealed partial class MainViewModel : ObservableObject
         RebuildRows();
     }
     partial void OnSearchTextChanged(string value) => RebuildRows();
-
-    partial void OnOnlyIssuesChanged(bool value)
-    {
-        Config.Ui.OnlyIssues = value;
-        RebuildRows();
-    }
-
-    partial void OnGroupByTagChanged(bool value)
-    {
-        Config.Ui.GroupByTag = value;
-        RebuildRows();
-    }
 
     partial void OnCardViewChanged(bool value) => Config.Ui.CardView = value;
 
@@ -717,7 +701,7 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     private bool SubtreeVisible(RepoItem node, string search) =>
-        ((!OnlyIssues || node.HasIssue) && node.Matches(search)) || node.Children.Any(c => SubtreeVisible(c, search));
+        node.Matches(search) || node.Children.Any(c => SubtreeVisible(c, search));
 
     private TagGroup Group(string key, string? tagName, string title, Brush brush)
     {
@@ -737,7 +721,7 @@ public sealed partial class MainViewModel : ObservableObject
         var trees = _top.Where(t => NavMatches(t, SelectedStatus) && NavMatches(t, tag) && SubtreeVisible(t, search)).ToList();
         var rows = new List<ListRow>();
 
-        if (GroupByTag)
+        if (Config.Ui.GroupByTag)
         {
             var groups = new List<(TagGroup Group, List<RepoItem> Trees)>();
             var tagDefs = tag?.Kind switch

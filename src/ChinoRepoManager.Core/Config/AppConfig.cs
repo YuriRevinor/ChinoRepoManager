@@ -219,7 +219,7 @@ public sealed class UiState
     public double Top { get; set; } = double.NaN;
     public bool Maximized { get; set; }
     public double DetailWidth { get; set; } = 380;
-    public bool OnlyIssues { get; set; }
+    /// <summary>The list is grouped by tag (set in the settings window).</summary>
     public bool GroupByTag { get; set; } = true;
     public bool CardView { get; set; }
     public List<string> Collapsed { get; set; } = [];

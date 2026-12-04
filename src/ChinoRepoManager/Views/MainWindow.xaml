@@ -245,8 +245,6 @@
                         <ui:SymbolIcon Symbol="GridDots24" FontSize="16" />
                     </RadioButton>
                 </StackPanel>
-                <CheckBox Content="{l:T OnlyIssues}" IsChecked="{Binding OnlyIssues}" Margin="0,0,16,0" />
-                <CheckBox Content="{l:T GroupByTag}" IsChecked="{Binding GroupByTag}" />
             </StackPanel>
             <ui:TextBox x:Name="SearchBox" Margin="24,0,24,0" MaxWidth="420" HorizontalAlignment="Stretch"
                         PlaceholderText="{l:T SearchPlaceholder}" Icon="{ui:SymbolIcon Search24}"
