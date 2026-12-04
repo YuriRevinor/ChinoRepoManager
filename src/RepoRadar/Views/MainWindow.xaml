@@ -319,7 +319,7 @@
                         <TextBlock Grid.Column="4" Text="{l:T ColPush}" Style="{StaticResource ColumnHeader}" />
 
                     </Grid>
-                    <ListBox x:Name="RepoList" Grid.Row="1" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}"
+                    <ListBox x:Name="RepoList" Grid.Row="1" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" SelectionMode="Extended"
                              ItemContainerStyleSelector="{StaticResource RowStyleSelector}"
                              Background="Transparent" BorderThickness="0" Padding="0,0,0,8"
                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
@@ -330,7 +330,7 @@
                              MouseDoubleClick="OnListDoubleClick" KeyDown="OnListKeyDown" />
 
                     <!-- card view: same rows and selection as the list -->
-                    <ListBox Grid.Row="0" Grid.RowSpan="2" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}"
+                    <ListBox Grid.Row="0" Grid.RowSpan="2" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" SelectionMode="Extended"
                              ItemContainerStyleSelector="{StaticResource CardStyleSelector}"
                              Background="Transparent" BorderThickness="0" Padding="0,0,4,8" Margin="-5,-5,-5,0"
                              ScrollViewer.CanContentScroll="False"

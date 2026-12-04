@@ -75,6 +75,7 @@ public static class Strings
         ["MenuCopyPath"] = ("复制路径", "Copy path"),
         ["MenuRemove"] = ("从列表移除", "Remove from list"),
         ["MenuTags"] = ("标签", "Tags"),
+        ["MenuTagsMany"] = ("标签（{0} 个仓库）", "Tags ({0} repositories)"),
         ["TagInheritedTip"] = ("继承自扫描路径，在设置里修改", "Inherited from the scan path; change it in Settings"),
         ["ViewList"] = ("列表视图", "List view"),
         ["ViewCards"] = ("卡片视图", "Card view"),

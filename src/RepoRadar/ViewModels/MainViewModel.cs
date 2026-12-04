@@ -836,22 +836,32 @@ public sealed partial class MainViewModel : ObservableObject
         return dialog.TagName;
     }
 
-    /// <summary>Context menu: creates a tag and puts it on the repository at once.</summary>
-    public void NewTagFor(RepoItem item)
+    /// <summary>Context menu: creates a tag and puts it on the given repositories at once.</summary>
+    public void NewTagFor(IReadOnlyList<RepoItem> items)
     {
-        if (AskNewTag() is not { } name) return;
-        Config.GetOrAddRepo(item.Path).Tags.Add(name);
+        if (items.Count == 0 || AskNewTag() is not { } name) return;
+        foreach (var item in items) Config.GetOrAddRepo(item.Path).Tags.Add(name);
         _groups.Clear();
-        _ = OnRepoSettingsChangedAsync(item, reinspect: false);
+        _ = OnRepoSettingsChangedAsync(items[0], reinspect: false);
     }
 
-    /// <summary>Context menu: adds or removes one of the repository's own tags.</summary>
-    public void ToggleRepoTag(RepoItem item, string name)
+    /// <summary>
+    /// Context menu: when every repository already has the tag, removes it (their own copies) from all;
+    /// otherwise adds it to those that lack it.
+    /// </summary>
+    public void ToggleRepoTag(IReadOnlyList<RepoItem> items, string name)
     {
-        var tags = Config.GetOrAddRepo(item.Path).Tags;
-        if (tags.RemoveAll(t => string.Equals(t, name, StringComparison.OrdinalIgnoreCase)) == 0)
-            tags.Add(name);
-        _ = OnRepoSettingsChangedAsync(item, reinspect: false);
+        if (items.Count == 0) return;
+        var remove = items.All(i => i.TagNames.Contains(name));
+        foreach (var item in items)
+        {
+            var tags = Config.GetOrAddRepo(item.Path).Tags;
+            if (remove)
+                tags.RemoveAll(t => string.Equals(t, name, StringComparison.OrdinalIgnoreCase));
+            else if (!tags.Contains(name, StringComparer.OrdinalIgnoreCase))
+                tags.Add(name);
+        }
+        _ = OnRepoSettingsChangedAsync(items[0], reinspect: false);
     }
 
     // ================================================================ detail, summary, banner
