@@ -2,7 +2,7 @@
 
 ## 简介
 
-RepoRadar 是 Windows x64 桌面工具：在配置的路径下发现多个 git 仓库，检查每个仓库有没有未提交的改动、有没有未推送的提交，并按自定义标签分组显示；点击仓库可直接用 Git Extensions 打开。程序是便携的，所有配置都放在程序所在目录。
+Chino Repo Manager 是 Windows x64 桌面工具：在配置的路径下发现多个 git 仓库，检查每个仓库有没有未提交的改动、有没有未推送的提交，并按自定义标签分组显示；点击仓库可直接用 Git Extensions 打开。程序是便携的，所有配置都放在程序所在目录。
 
 ## 技术栈
 
@@ -13,20 +13,20 @@ RepoRadar 是 Windows x64 桌面工具：在配置的路径下发现多个 git �
 | git 访问 | 调用系统 git.exe（不用 LibGit2Sharp） |
 | 配置格式 | YAML（YamlDotNet 16.3）；缓存用 System.Text.Json |
 | 测试 | xUnit 2.9 |
-| 构建 | `build.ps1`；解决方案 `RepoRadar.slnx` |
+| 构建 | `build.ps1`；解决方案 `ChinoRepoManager.slnx` |
 
 ## 模块关系
 
 ```
-RepoRadar (WPF 界面, net10.0-windows)
+ChinoRepoManager (WPF 界面, net10.0-windows)
     │  引用
     ▼
-RepoRadar.Core (net10.0) ── 调用 ──> git.exe（系统安装）
+ChinoRepoManager.Core (net10.0) ── 调用 ──> git.exe（系统安装）
     ▲
     │  引用
-RepoRadar.Core.Tests (xUnit)
+ChinoRepoManager.Core.Tests (xUnit)
 
-RepoRadar ── 启动 ──> GitExtensions.exe（系统安装）
+ChinoRepoManager ── 启动 ──> GitExtensions.exe（系统安装）
 build.ps1 ── 管理 ──> .tool/（SDK、NuGet 缓存）
 ```
 
@@ -35,18 +35,18 @@ build.ps1 ── 管理 ──> .tool/（SDK、NuGet 缓存）
 | 模块 | 职责 | 文档 | 代码路径 |
 |---|---|---|---|
 | build | 工具链安装、构建、测试、发布 | [docs/build.md](docs/build.md) | `build.ps1`、`global.json`、`NuGet.config`、`Directory.Build.props` |
-| core | 配置读写、仓库发现、本地状态、推送判断、远端检查、fetch | [docs/core.md](docs/core.md) | `src/RepoRadar.Core/`、`tests/RepoRadar.Core.Tests/` |
-| ui | 主窗口、分组列表、详情面板、设置、双语、主题、Git Extensions 联动 | [docs/ui.md](docs/ui.md) | `src/RepoRadar/` |
+| core | 配置读写、仓库发现、本地状态、推送判断、远端检查、fetch | [docs/core.md](docs/core.md) | `src/ChinoRepoManager.Core/`、`tests/ChinoRepoManager.Core.Tests/` |
+| ui | 主窗口、分组列表、详情面板、设置、双语、主题、Git Extensions 联动 | [docs/ui.md](docs/ui.md) | `src/ChinoRepoManager/` |
 
 ## 常见改动路由
 
 | 想改的东西 | 去哪里 |
 |---|---|
-| 新增配置项 | `src/RepoRadar.Core/Config/AppConfig.cs`，界面入口在 ui 模块的设置窗口 |
-| 扫描规则（递归、黑名单、子模块、worktree） | `src/RepoRadar.Core/Scanning/RepoDiscovery.cs`、`GlobSet.cs` |
-| "未提交"/"未推送"的判断 | `src/RepoRadar.Core/Scanning/RepoInspector.cs`、`Model/RepoModels.cs` |
-| 调用 git 的方式（环境变量、超时） | `src/RepoRadar.Core/Git/GitRunner.cs`、`GitInstall.cs` |
-| 界面文字 / 翻译 | `src/RepoRadar/Localization/Strings.cs`（每个键同时给出 zh-CN 与 en-US） |
+| 新增配置项 | `src/ChinoRepoManager.Core/Config/AppConfig.cs`，界面入口在 ui 模块的设置窗口 |
+| 扫描规则（递归、黑名单、子模块、worktree） | `src/ChinoRepoManager.Core/Scanning/RepoDiscovery.cs`、`GlobSet.cs` |
+| "未提交"/"未推送"的判断 | `src/ChinoRepoManager.Core/Scanning/RepoInspector.cs`、`Model/RepoModels.cs` |
+| 调用 git 的方式（环境变量、超时） | `src/ChinoRepoManager.Core/Git/GitRunner.cs`、`GitInstall.cs` |
+| 界面文字 / 翻译 | `src/ChinoRepoManager/Localization/Strings.cs`（每个键同时给出 zh-CN 与 en-US） |
 | 构建、发布参数 | `build.ps1` |
 
 ## 领域术语
@@ -58,7 +58,7 @@ build.ps1 ── 管理 ──> .tool/（SDK、NuGet 缓存）
 | 工作树 / 仓库条目（RepoEntry） | 发现到的一个工作目录，类型为 Repository、Nested、Submodule、Worktree 之一 |
 | 嵌套仓库（Nested） | 位于另一个仓库内部、但不是子模块的独立仓库 |
 | linked worktree | `git worktree add` 创建的附加工作树，显示在主仓库下 |
-| 推送目标（Push target） | 判断"是否已推送"时比对的 `remote/branch`，按固定优先级确定，可在 RepoRadar 中按仓库/分支覆盖 |
+| 推送目标（Push target） | 判断"是否已推送"时比对的 `remote/branch`，按固定优先级确定，可在 Chino Repo Manager 中按仓库/分支覆盖 |
 | 未发布（Unpublished） | 推送目标分支在本地不存在（从未推送或未 fetch） |
 | 远端检查 | 用 `git ls-remote` 只读比对远端分支的提交号，不下载内容 |
 | 便携 | 配置文件与缓存都在 exe 所在目录 |

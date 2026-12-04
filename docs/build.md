@@ -19,11 +19,11 @@
 
 | 任务 | 行为 |
 |---|---|
-| `build`（默认） | `dotnet build RepoRadar.slnx`，Debug |
-| `test` | `dotnet test RepoRadar.slnx` |
+| `build`（默认） | `dotnet build ChinoRepoManager.slnx`，Debug |
+| `test` | `dotnet test ChinoRepoManager.slnx` |
 | `run` | 构建 App 并启动 exe |
-| `publish` | `win-x64` 单文件、ReadyToRun、无调试符号，输出 `dist/RepoRadar/`；默认依赖框架（需 .NET 10 Desktop Runtime） |
-| `publish -SelfContained` | 自带运行时并压缩，输出 `dist/RepoRadar-sc/` |
+| `publish` | `win-x64` 单文件、ReadyToRun、无调试符号，输出 `dist/ChinoRepoManager/`；默认依赖框架（需 .NET 10 Desktop Runtime） |
+| `publish -SelfContained` | 自带运行时并压缩，输出 `dist/ChinoRepoManager-sc/` |
 | `clean` | 删除 bin、obj、dist |
 
 发布时保留输出目录里已有的 `config.yaml`、`cache.json`（以及迁移前的 `config.json` 和迁移留下的 `config.json.bak`）。
@@ -31,10 +31,10 @@
 ### 解决方案结构
 
 ```
-RepoRadar.slnx
-├── src/RepoRadar.Core/          net10.0 类库
-├── src/RepoRadar/               net10.0-windows WPF 程序
-└── tests/RepoRadar.Core.Tests/  xUnit
+ChinoRepoManager.slnx
+├── src/ChinoRepoManager.Core/          net10.0 类库
+├── src/ChinoRepoManager/               net10.0-windows WPF 程序
+└── tests/ChinoRepoManager.Core.Tests/  xUnit
 ```
 
 ## 任务索引
@@ -42,3 +42,4 @@ RepoRadar.slnx
 | 任务 | 简介 |
 |---|---|
 | [001-20261204-初始化工具链与构建脚本](build/001-20261204-初始化工具链与构建脚本.md) | 在 `.tool` 装 SDK，建解决方案与三个项目，写 `build.ps1` |
+| [002-20261205-项目改名](build/002-20261205-项目改名.md) | 项目由 RepoRadar 改名为 ChinoRepoManager（显示名 Chino Repo Manager） |

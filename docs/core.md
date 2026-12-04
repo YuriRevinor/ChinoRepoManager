@@ -1,6 +1,6 @@
 # core 模块
 
-`src/RepoRadar.Core/`：配置、仓库发现、本地状态、推送判断、远端检查。不依赖 WPF。
+`src/ChinoRepoManager.Core/`：配置、仓库发现、本地状态、推送判断、远端检查。不依赖 WPF。
 
 ## 当前设计
 
@@ -82,8 +82,8 @@
 3. 推送判断（仓库设置 `skipPushCheck` 时照常比较，只把 `PushIgnored` 置为 true，不报告未推送）：一次 `for-each-ref` 取全部本地分支与远端跟踪分支，一次 `git config --get-regexp` 取远端列表与推送配置；同时把能识别的 GitHub 远端地址转为首页地址存入 `GitHubPages`（只存网页地址，原始地址可能带凭据，不进缓存）。
 4. 检查范围：`AllBranches` 或 `CurrentBranch`（仓库设置优先于全局）；linked worktree 只检查自己当前的分支。
 5. 每个分支的推送目标，先命中先用：
-   1. RepoRadar 中该分支的设置（`branchTargets`）
-   2. RepoRadar 中该仓库的推送远端（`pushRemote`），分支同名
+   1. Chino Repo Manager 中该分支的设置（`branchTargets`）
+   2. Chino Repo Manager 中该仓库的推送远端（`pushRemote`），分支同名
    3. git `branch.<b>.pushRemote`，分支同名
    4. git `remote.pushDefault`，分支同名
    5. 上游分支（`branch.<b>.remote/merge`）

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-RepoRadar 的项目级开发规范、常用命令与操作约束。业务架构与模块设计见 [INDEX.md](INDEX.md) 和 `docs/`。
+Chino Repo Manager 的项目级开发规范、常用命令与操作约束。业务架构与模块设计见 [INDEX.md](INDEX.md) 和 `docs/`。
 
 ## 基本要求
 
@@ -47,8 +47,8 @@ docs/
 | `./build.ps1` | 还原并构建（Debug） |
 | `./build.ps1 test` | 运行全部测试（含调用真实 git 的集成测试） |
 | `./build.ps1 run` | 构建并启动程序 |
-| `./build.ps1 publish` | 发布到 `dist/RepoRadar/`（单文件 exe，依赖 .NET 10 Desktop Runtime） |
-| `./build.ps1 publish -SelfContained` | 发布到 `dist/RepoRadar-sc/`（自带运行时，体积大） |
+| `./build.ps1 publish` | 发布到 `dist/ChinoRepoManager/`（单文件 exe，依赖 .NET 10 Desktop Runtime） |
+| `./build.ps1 publish -SelfContained` | 发布到 `dist/ChinoRepoManager-sc/`（自带运行时，体积大） |
 | `./build.ps1 clean` | 删除 bin、obj、dist |
 
 不经过 `build.ps1` 直接调用 `dotnet` 时，先设置与脚本相同的环境变量（`DOTNET_ROOT`、`DOTNET_CLI_HOME`、`NUGET_PACKAGES` 指向 `.tool/` 下），不要用系统里装的 SDK 或 `%USERPROFILE%\.nuget`。
@@ -58,7 +58,7 @@ docs/
 - **工具链只放 `.tool/`**：SDK、NuGet 包缓存、CLI 主目录都在 `.tool/` 下；`.tool/` 不入库。新增构建工具也装到这里，并在 `build.ps1` 中处理安装。
 - **便携**：程序只在 exe 所在目录读写文件（`config.yaml`、`cache.json`）；不写注册表、不写 `%APPDATA%`。允许只读注册表（如探测 Git Extensions 安装位置）。
 - **对被监视的仓库只读**：除用户在界面上手动触发的 `git fetch` 外，不执行任何会改动仓库的 git 命令。git 调用一律经过 `GitRunner`（带 `GIT_OPTIONAL_LOCKS=0`、`GIT_TERMINAL_PROMPT=0`、超时与无窗口）。
-- **分层**：`RepoRadar.Core` 不得引用 WPF 或 Windows 专属 API；界面逻辑放在 `RepoRadar`。
+- **分层**：`ChinoRepoManager.Core` 不得引用 WPF 或 Windows 专属 API；界面逻辑放在 `ChinoRepoManager`。
 - **双语**：新增界面文字必须同时提供 `zh-CN` 与 `en-US`。
 - **测试**：改动 Core 后运行 `./build.ps1 test`，全部通过再提交。集成测试用隔离的 git 配置，在临时目录建真实仓库。
 - **代码风格**：C# 最新语言版本、启用可空引用；代码注释用英文，文档用中文。

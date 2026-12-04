@@ -1,4 +1,4 @@
-namespace Chino Repo Manager.Localization;
+namespace ChinoRepoManager.Localization;
 
 /// <summary>All UI text, Simplified Chinese and English. Keys are used by {l:T Key} and Loc.Get / Loc.F.</summary>
 public static class Strings

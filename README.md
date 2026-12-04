@@ -1,4 +1,4 @@
-# RepoRadar
+# Chino Repo Manager
 
 Windows 桌面小工具：一眼看清多个 git 仓库里有没有**未提交**的改动、有没有**未推送**的提交，按自定义标签分组，点一下就用 Git Extensions 打开。
 
@@ -8,7 +8,7 @@ Windows 桌面小工具：一眼看清多个 git 仓库里有没有**未提交**
 
 - **便携**：配置（`config.yaml`，可手动编辑）和缓存（`cache.json`）都在程序所在目录，不写注册表和 `%APPDATA%`。
 - **只读**：除了你手动点的 Fetch，不会对仓库执行任何修改操作；检查时不抢 git 的 index 锁。
-- **推送目标可配置**：不只看上游分支。按"RepoRadar 中的分支设置 → 仓库推送远端 → git `pushRemote` → git `pushDefault` → 上游 → origin"的顺序确定，并显示依据。
+- **推送目标可配置**：不只看上游分支。按"Chino Repo Manager 中的分支设置 → 仓库推送远端 → git `pushRemote` → git `pushDefault` → 上游 → origin"的顺序确定，并显示依据。
 - **远端检查不下载**：用 `git ls-remote` 比对提交号，可以发现"远端有更新"。
 - 识别子模块、嵌套仓库和 linked worktree，缩进显示在主仓库下。
 - 除了扫描文件夹，也能**直接添加仓库**（工具栏按钮或把文件夹拖进窗口）；右键"从列表移除"，可在设置里恢复。
@@ -42,7 +42,7 @@ Windows 桌面小工具：一眼看清多个 git 仓库里有没有**未提交**
 ./build.ps1          # 构建
 ./build.ps1 test     # 测试
 ./build.ps1 run      # 运行
-./build.ps1 publish  # 发布到 dist/RepoRadar/
+./build.ps1 publish  # 发布到 dist/ChinoRepoManager/
 ```
 
 开发规范见 [AGENTS.md](AGENTS.md)，项目结构见 [INDEX.md](INDEX.md)。
