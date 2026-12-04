@@ -74,14 +74,14 @@
 
         <!-- Group header -->
         <DataTemplate DataType="{x:Type vm:GroupHeaderRow}">
-            <Button Style="{StaticResource FlatButton}" Padding="6,4"
+            <Button x:Name="Header" Style="{StaticResource FlatButton}" Padding="6,4"
                     Command="{Binding DataContext.ToggleGroupCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
                     CommandParameter="{Binding Group}">
                 <StackPanel Orientation="Horizontal">
                     <ui:SymbolIcon x:Name="Chevron" Symbol="ChevronDown20" FontSize="14" Margin="0,0,8,0"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     <Ellipse Width="9" Height="9" Fill="{Binding Group.Brush}" VerticalAlignment="Center" Margin="0,1,8,0" />
-                    <TextBlock Text="{Binding Group.Title}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
+                    <TextBlock x:Name="GroupTitle" Text="{Binding Group.Title}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
                     <TextBlock Text="{Binding Count}" Margin="8,0,0,0" VerticalAlignment="Center"
                                Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
                     <Border Visibility="{Binding HasIssues, Converter={StaticResource VisibleIf}}" Margin="8,0,0,0"
@@ -94,6 +94,11 @@
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding Group.IsExpanded}" Value="False">
                     <Setter TargetName="Chevron" Property="Symbol" Value="ChevronRight20" />
+                </DataTrigger>
+                <!-- a second-level tag's sub group sits inside its top-level tag's group -->
+                <DataTrigger Binding="{Binding Group.IsSub}" Value="True">
+                    <Setter TargetName="Header" Property="Margin" Value="22,0,0,0" />
+                    <Setter TargetName="GroupTitle" Property="FontWeight" Value="Normal" />
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
@@ -171,27 +176,52 @@
         <DataTemplate x:Key="NavTemplate" DataType="{x:Type vm:NavEntry}">
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="4*" />
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Ellipse Width="9" Height="9" Margin="2,1,10,0" VerticalAlignment="Center" Fill="{Binding Brush}"
-                         Visibility="{Binding Brush, Converter={StaticResource VisibleIf}}" />
-                <TextBlock x:Name="Title" Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis" />
-                <Border Grid.Column="2" Margin="6,0,0,0" CornerRadius="8" Padding="6,0,6,1" VerticalAlignment="Center"
-                        Background="{StaticResource WarningSoftBrush}"
-                        Visibility="{Binding HasIssues, Converter={StaticResource VisibleIf}}">
-                    <TextBlock Text="{Binding Issues}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource WarningBrush}" />
-                </Border>
-                <TextBlock x:Name="Count" Grid.Column="3" Text="{Binding Count}" Margin="8,0,0,0" VerticalAlignment="Center"
-                           Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                <Grid Grid.ColumnSpan="2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Ellipse x:Name="Dot" Width="9" Height="9" Margin="2,1,10,0" VerticalAlignment="Center" Fill="{Binding Brush}"
+                             Visibility="{Binding Brush, Converter={StaticResource VisibleIf}}" />
+                    <TextBlock x:Name="Title" Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
+                    <Border Grid.Column="2" Margin="6,0,0,0" CornerRadius="8" Padding="6,0,6,1" VerticalAlignment="Center"
+                            Background="{StaticResource WarningSoftBrush}"
+                            Visibility="{Binding HasIssues, Converter={StaticResource VisibleIf}}">
+                        <TextBlock Text="{Binding Issues}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource WarningBrush}" />
+                    </Border>
+                    <TextBlock x:Name="Count" Grid.Column="3" Text="{Binding Count}" Margin="8,0,0,0" VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                </Grid>
+                <!-- top-level tags with second-level tags: the right fifth of the entry, full height (reaching over the
+                     entry's padding), folds them away or shows them -->
+                <Button x:Name="Fold" Grid.Column="1" Style="{StaticResource FlatButton}" Margin="0,-7,-10,-7"
+                        Visibility="Collapsed" ToolTip="{l:T TipFoldTag}"
+                        Command="{Binding DataContext.ToggleTagFoldCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                        CommandParameter="{Binding}" />
             </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding HasChildren}" Value="True">
+                    <Setter TargetName="Fold" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Level}" Value="1">
+                    <Setter TargetName="Dot" Property="Margin" Value="20,1,10,0" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
 
         <ContextMenu x:Key="TagNavMenu" x:Shared="False">
             <MenuItem Header="{l:T MenuNewTag}" Command="{Binding NewTagCommand}">
+                <MenuItem.Icon><ui:SymbolIcon Symbol="TagMultiple24" /></MenuItem.Icon>
+            </MenuItem>
+            <!-- shown when a tag was clicked; headers and parameters are set in OnTagNavMenuOpening -->
+            <MenuItem Tag="FoldTag" Command="{Binding ToggleTagFoldCommand}" Visibility="Collapsed" />
+            <MenuItem Tag="NewChildTag" Command="{Binding NewChildTagCommand}" Visibility="Collapsed">
                 <MenuItem.Icon><ui:SymbolIcon Symbol="TagMultiple24" /></MenuItem.Icon>
             </MenuItem>
         </ContextMenu>
@@ -280,8 +310,9 @@
                 <!-- the tag area (heading, list and the empty space below) shares one context menu -->
                 <TextBlock Grid.Row="1" Margin="10,14,0,4" Text="{l:T NavTags}" FontSize="11" FontWeight="SemiBold"
                            Foreground="{DynamicResource TextFillColorTertiaryBrush}" Background="Transparent"
-                           ContextMenu="{StaticResource TagNavMenu}" />
+                           ContextMenu="{StaticResource TagNavMenu}" ContextMenuOpening="OnTagNavMenuOpening" />
                 <ListBox Grid.Row="2" ItemsSource="{Binding TagNav}" SelectedItem="{Binding SelectedTag}"
+                         ContextMenuOpening="OnTagNavMenuOpening"
                          ItemTemplate="{StaticResource NavTemplate}" ItemContainerStyle="{StaticResource NavContainer}"
                          Background="Transparent" BorderThickness="0"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"

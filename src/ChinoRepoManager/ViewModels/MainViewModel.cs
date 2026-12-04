@@ -176,24 +176,29 @@ public sealed partial class MainViewModel : ObservableObject
 
     // ================================================================ tags
 
-    public Brush TagBrush(string name) =>
-        _tagBrushes.TryGetValue(name, out var b) ? b : Palette.Neutral;
+    public Brush TagBrush(string path) =>
+        _tagBrushes.TryGetValue(path, out var b) ? b : Palette.Neutral;
 
     public IReadOnlyList<string> RootTags(string rootPath) =>
         _rootTags.TryGetValue(rootPath, out var t) ? t : [];
 
-    /// <summary>Every tag used anywhere gets a definition (colour); then the lookup tables are rebuilt.</summary>
+    /// <summary>
+    /// Every tag used anywhere gets a definition (colour), a second-level one together with its top-level
+    /// tag; then the lookup tables are rebuilt.
+    /// </summary>
     public void EnsureTagDefinitions()
     {
-        var known = new HashSet<string>(Config.Tags.Select(t => t.Name), StringComparer.OrdinalIgnoreCase);
-        var used = Config.Repos.Values.SelectMany(r => r.Tags).Concat(Config.Roots.SelectMany(r => r.Tags));
-        foreach (var name in used)
+        var used = Config.Repos.Values.SelectMany(r => r.Tags).Concat(Config.Roots.SelectMany(r => r.Tags)).ToList();
+        foreach (var raw in used)
         {
-            if (string.IsNullOrWhiteSpace(name) || !known.Add(name)) continue;
-            Config.Tags.Add(new TagDefinition { Name = name, Color = NextTagColor() });
+            if (TagPath.Normalize(raw) is not { } path) continue;
+            var (parent, name) = TagPath.Split(path);
+            if (parent is not null) DefineTag(null, parent);
+            DefineTag(parent, name);
         }
-        _tagBrushes = Config.Tags.GroupBy(t => t.Name, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => Palette.Make(g.First().Color), StringComparer.OrdinalIgnoreCase);
+        _tagBrushes = Config.Tags
+            .DistinctBy(t => t.Path, TagPath.Comparer)
+            .ToDictionary(t => t.Path, t => Palette.Make(t.Color), TagPath.Comparer);
         _rootTags = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         foreach (var root in Config.Roots)
         {
@@ -205,9 +210,33 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>Adds a tag definition unless it exists; a new second-level tag takes its parent's colour.</summary>
+    private TagDefinition DefineTag(string? parent, string name)
+    {
+        if (Config.FindTag(TagPath.Combine(parent, name)) is { } existing) return existing;
+        var top = parent is null ? null : Config.FindTag(parent);
+        var def = new TagDefinition { Name = name, Parent = top?.Name ?? parent, Color = top?.Color ?? NextTagColor() };
+        Config.Tags.Add(def);
+        return def;
+    }
+
+    /// <summary>A typed tag path in the spelling of the tags that already exist; null when it is not a valid path.</summary>
+    public string? CanonicalTagPath(string? typed)
+    {
+        if (TagPath.Normalize(typed) is not { } path) return null;
+        if (Config.FindTag(path) is { } def) return def.Path;
+        var (parent, name) = TagPath.Split(path);
+        return parent is null ? name : TagPath.Combine(Config.FindTag(parent)?.Name ?? parent, name);
+    }
+
     public string NextTagColor() => Palette.TagColors[Config.Tags.Count % Palette.TagColors.Length];
 
-    public IEnumerable<string> AllTagNames => Config.Tags.Select(t => t.Name);
+    /// <summary>Every tag path, top-level tags each followed by their second-level tags.</summary>
+    public IEnumerable<string> AllTagPaths =>
+        Config.TagTree().SelectMany(n => n.Children.Select(c => c.Path).Prepend(n.Top.Path));
+
+    /// <summary>Names of the top-level tags, for choosing a parent.</summary>
+    public IEnumerable<string> TopTagNames => Config.Tags.Where(t => t.IsTopLevel).Select(t => t.Name);
 
     /// <summary>Tags or push settings of one repository changed in the detail panel.</summary>
     public async Task OnRepoSettingsChangedAsync(RepoItem item, bool reinspect)
@@ -687,7 +716,7 @@ public sealed partial class MainViewModel : ObservableObject
         NavKind.Issues => tree.SubtreeHasIssue,
         NavKind.UpstreamUpdates => tree.SubtreeHasUpstreamUpdates,
         NavKind.Untagged => !tree.SubtreeTagNames.Any(),
-        NavKind.Tag => tree.SubtreeTagNames.Contains(nav.TagName!, StringComparer.OrdinalIgnoreCase),
+        NavKind.Tag => tree.SubtreeTagHits.Contains(nav.TagName!, TagPath.Comparer),
         _ => true,
     };
 
@@ -703,11 +732,11 @@ public sealed partial class MainViewModel : ObservableObject
     private bool SubtreeVisible(RepoItem node, string search) =>
         node.Matches(search) || node.Children.Any(c => SubtreeVisible(c, search));
 
-    private TagGroup Group(string key, string? tagName, string title, Brush brush)
+    private TagGroup Group(string key, string? tagName, string title, Brush brush, bool isSub = false)
     {
-        if (!_groups.TryGetValue(key, out var g) || g.Title != title || !ReferenceEquals(g.Brush, brush))
+        if (!_groups.TryGetValue(key, out var g) || g.Title != title || !ReferenceEquals(g.Brush, brush) || g.IsSub != isSub)
         {
-            g = new TagGroup(key, tagName, title, brush) { IsExpanded = !Config.Ui.CollapsedGroups.Contains(key) };
+            g = new TagGroup(key, tagName, title, brush, isSub) { IsExpanded = !Config.Ui.CollapsedGroups.Contains(key) };
             _groups[key] = g;
         }
         return g;
@@ -723,30 +752,51 @@ public sealed partial class MainViewModel : ObservableObject
 
         if (Config.Ui.GroupByTag)
         {
-            var groups = new List<(TagGroup Group, List<RepoItem> Trees)>();
-            var tagDefs = tag?.Kind switch
+            // A chosen tag narrows the groups to its own: a top-level tag's group, or one sub group.
+            string? onlyTop = null, onlyChild = null;
+            if (tag is { Kind: NavKind.Tag, TagName: { } chosen })
             {
-                NavKind.Tag => Config.Tags.Where(t => string.Equals(t.Name, tag.TagName, StringComparison.OrdinalIgnoreCase)),
-                NavKind.Untagged => [],
-                _ => Config.Tags,
-            };
-            foreach (var def in tagDefs)
+                var (parent, name) = TagPath.Split(chosen);
+                onlyTop = parent ?? name;
+                onlyChild = parent is null ? null : chosen;
+            }
+
+            void AddGroup(TagGroup group, List<RepoItem> members)
             {
-                var members = trees.Where(t => t.SubtreeTagNames.Contains(def.Name, StringComparer.OrdinalIgnoreCase)).ToList();
-                if (members.Count > 0)
-                    groups.Add((Group("tag:" + def.Name, def.Name, def.Name, TagBrush(def.Name)), members));
+                rows.Add(new GroupHeaderRow(group, members.Count, members.Count(m => m.SubtreeHasIssue)));
+                if (group.IsExpanded)
+                    foreach (var t in members) AddVisible(t, rows, search);
+            }
+
+            if (tag?.Kind != NavKind.Untagged)
+            {
+                foreach (var (top, children) in Config.TagTree())
+                {
+                    if (onlyTop is not null && !TagPath.Comparer.Equals(top.Name, onlyTop)) continue;
+                    var members = trees.Where(t => t.SubtreeTagHits.Contains(top.Path, TagPath.Comparer)).ToList();
+                    if (members.Count == 0) continue;
+                    var group = Group("tag:" + top.Path, top.Path, top.Name, TagBrush(top.Path));
+                    rows.Add(new GroupHeaderRow(group, members.Count, members.Count(m => m.SubtreeHasIssue)));
+                    if (!group.IsExpanded) continue;
+
+                    // Repositories with the top-level tag itself and none of its second-level tags come first.
+                    var childPaths = new HashSet<string>(children.Select(c => c.Path), TagPath.Comparer);
+                    if (onlyChild is null)
+                        foreach (var t in members.Where(m => !m.SubtreeTagNames.Any(childPaths.Contains)))
+                            AddVisible(t, rows, search);
+                    foreach (var child in children)
+                    {
+                        if (onlyChild is not null && !TagPath.Comparer.Equals(child.Path, onlyChild)) continue;
+                        var sub = members.Where(m => m.SubtreeTagNames.Contains(child.Path, TagPath.Comparer)).ToList();
+                        if (sub.Count > 0)
+                            AddGroup(Group("tag:" + child.Path, child.Path, child.Name, TagBrush(child.Path), isSub: true), sub);
+                    }
+                }
             }
             if (tag?.Kind != NavKind.Tag)
             {
                 var untagged = trees.Where(t => !t.SubtreeTagNames.Any()).ToList();
-                if (untagged.Count > 0)
-                    groups.Add((Group("untagged", null, Loc.Get("NavUntagged"), Palette.Neutral), untagged));
-            }
-            foreach (var (group, members) in groups)
-            {
-                rows.Add(new GroupHeaderRow(group, members.Count, members.Count(m => m.SubtreeHasIssue)));
-                if (!group.IsExpanded) continue;
-                foreach (var t in members) AddVisible(t, rows, search);
+                if (untagged.Count > 0) AddGroup(Group("untagged", null, Loc.Get("NavUntagged"), Palette.Neutral), untagged);
             }
         }
         else
@@ -787,10 +837,25 @@ public sealed partial class MainViewModel : ObservableObject
         }
         TagNav.Clear();
         TagNav.Add(new NavEntry(NavKind.AllTags));
-        foreach (var t in Config.Tags) TagNav.Add(new NavEntry(NavKind.Tag, t.Name) { Brush = TagBrush(t.Name) });
+        foreach (var (top, children) in Config.TagTree())
+        {
+            var folded = children.Count > 0 && Config.Ui.CollapsedTags.Contains(top.Path, TagPath.Comparer);
+            TagNav.Add(new NavEntry(NavKind.Tag, top.Path)
+            {
+                Brush = TagBrush(top.Path), HasChildren = children.Count > 0, IsExpanded = !folded,
+            });
+            if (folded) continue;
+            foreach (var child in children)
+                TagNav.Add(new NavEntry(NavKind.Tag, child.Path) { Brush = TagBrush(child.Path), Level = 1 });
+        }
         TagNav.Add(new NavEntry(NavKind.Untagged) { Brush = Palette.Neutral });
         SelectedStatus = StatusNav.FirstOrDefault(n => n.Key == statusKey) ?? StatusNav[0];
-        SelectedTag = TagNav.FirstOrDefault(n => n.Key == tagKey) ?? TagNav[0];
+        // A second-level tag folded out of sight hands the selection to its top-level tag.
+        SelectedTag = TagNav.FirstOrDefault(n => n.Key == tagKey)
+                      ?? (tagKey.StartsWith("tag:", StringComparison.Ordinal)
+                          ? TagNav.FirstOrDefault(n => n.IsTag && TagPath.Comparer.Equals(n.TagName, TagPath.Top(tagKey[4..])))
+                          : null)
+                      ?? TagNav[0];
         UpdateNavCounts();
         _loading = wasLoading;
     }
@@ -807,7 +872,7 @@ public sealed partial class MainViewModel : ObservableObject
                 NavKind.UpstreamUpdates => Loc.Get("NavUpstream"),
                 NavKind.AllTags => Loc.Get("NavAllTags"),
                 NavKind.Untagged => Loc.Get("NavUntagged"),
-                _ => n.TagName ?? "",
+                _ => n.TagName is { } path ? TagPath.Split(path).Name : "",
             };
             var other = n.IsTagFilter ? SelectedStatus : SelectedTag;
             var trees = _top.Where(t => NavMatches(t, n) && NavMatches(t, other)).ToList();
@@ -817,9 +882,19 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void NewTag()
+    private void NewTag() => NewTagUnder(null);
+
+    /// <summary>Side bar: a new second-level tag below the clicked tag's top-level tag.</summary>
+    [RelayCommand]
+    private void NewChildTag(NavEntry? entry)
     {
-        if (AskNewTag() is null) return;
+        if (entry is { Kind: NavKind.Tag, TagName: { } path }) NewTagUnder(TagPath.Top(path));
+    }
+
+    private void NewTagUnder(string? parent)
+    {
+        if (AskNewTag(parent) is null) return;
+        if (parent is not null) SetTagFolded(parent, false);
         EnsureTagDefinitions();
         SaveConfig();
         _groups.Clear();
@@ -827,13 +902,33 @@ public sealed partial class MainViewModel : ObservableObject
         RebuildRows();
     }
 
-    /// <summary>Shows the new-tag dialog and adds the definition; returns the name, or null when cancelled.</summary>
-    private string? AskNewTag()
+    /// <summary>Folds a top-level tag's second-level tags in the side bar, or shows them.</summary>
+    [RelayCommand]
+    private void ToggleTagFold(NavEntry? entry)
     {
-        var dialog = new Views.NewTagWindow(this) { Owner = Application.Current.MainWindow };
+        if (entry is not { HasChildren: true, TagName: { } path }) return;
+        SetTagFolded(path, entry.IsExpanded);
+        BuildNav();
+        RebuildRows(); // a folded-away second-level tag hands the selection to its top-level tag
+    }
+
+    private void SetTagFolded(string top, bool folded)
+    {
+        Config.Ui.CollapsedTags.RemoveAll(t => TagPath.Comparer.Equals(t, top));
+        if (folded) Config.Ui.CollapsedTags.Add(top);
+    }
+
+    /// <summary>
+    /// Shows the new-tag dialog (with <paramref name="parent"/> chosen as the parent) and adds the definition;
+    /// returns the new tag's path, or null when cancelled.
+    /// </summary>
+    private string? AskNewTag(string? parent = null)
+    {
+        var dialog = new Views.NewTagWindow(this, parent) { Owner = Application.Current.MainWindow };
         if (dialog.ShowDialog() != true) return null;
-        Config.Tags.Add(new TagDefinition { Name = dialog.TagName, Color = dialog.TagColor });
-        return dialog.TagName;
+        var def = new TagDefinition { Name = dialog.TagName, Parent = dialog.TagParent, Color = dialog.TagColor };
+        Config.Tags.Add(def);
+        return def.Path;
     }
 
     /// <summary>Gives a repository a name shown in Chino Repo Manager only; empty or the original name clears it.</summary>

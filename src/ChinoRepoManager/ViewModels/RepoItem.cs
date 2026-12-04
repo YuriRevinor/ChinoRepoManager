@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using ChinoRepoManager.Core;
+using ChinoRepoManager.Core.Config;
 using ChinoRepoManager.Core.Git;
 using ChinoRepoManager.Core.Model;
 using ChinoRepoManager.Localization;
@@ -94,7 +95,14 @@ public sealed partial class RepoItem : ObservableObject
     public IReadOnlyList<Chip> ChangeChips { get; private set; } = [];
     public IReadOnlyList<Chip> PushChips { get; private set; } = [];
     public IReadOnlyList<TagChip> Tags { get; private set; } = [];
+    /// <summary>Paths of the repository's own and inherited tags.</summary>
     public IReadOnlySet<string> TagNames { get; private set; } = new HashSet<string>();
+
+    /// <summary>
+    /// The tags a filter finds this repository under: its tag paths plus the top-level tag of each
+    /// second-level one.
+    /// </summary>
+    public IReadOnlySet<string> TagHits { get; private set; } = new HashSet<string>();
     public string StatusTip { get; private set; } = "";
 
     /// <summary>Issues further down the tree, shown on a collapsed parent.</summary>
@@ -117,6 +125,8 @@ public sealed partial class RepoItem : ObservableObject
 
     /// <summary>Tags of this node and every node below it (a tree is grouped by all of them).</summary>
     public IEnumerable<string> SubtreeTagNames => TagNames.Concat(Children.SelectMany(c => c.SubtreeTagNames));
+
+    public IEnumerable<string> SubtreeTagHits => TagHits.Concat(Children.SelectMany(c => c.SubtreeTagHits));
 
     public bool Matches(string search) =>
         search.Length == 0 ||
@@ -141,6 +151,10 @@ public sealed partial class RepoItem : ObservableObject
             if (names.Add(t)) tags.Add(new TagChip(t, Owner.TagBrush(t), true));
         Tags = tags;
         TagNames = names;
+        var hits = new HashSet<string>(names, TagPath.Comparer);
+        foreach (var n in names)
+            if (TagPath.Split(n).Parent is { } parent) hits.Add(parent);
+        TagHits = hits;
 
         var change = new List<Chip>();
         var push = new List<Chip>();

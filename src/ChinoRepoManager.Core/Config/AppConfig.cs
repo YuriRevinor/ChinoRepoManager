@@ -103,13 +103,16 @@ public sealed class AppConfig
     {
         Roots ??= [];
         Excludes ??= DefaultExcludes();
-        Tags ??= [];
+        Tags = NormalizeTags(Tags);
         Ui ??= new UiState();
+        Ui.Collapsed ??= [];
+        Ui.CollapsedGroups ??= [];
+        Ui.CollapsedTags ??= [];
         var repos = new Dictionary<string, RepoSettings>(StringComparer.OrdinalIgnoreCase);
         foreach (var (k, v) in Repos ?? [])
         {
             if (string.IsNullOrWhiteSpace(k) || v is null) continue;
-            v.Tags ??= [];
+            v.Tags = NormalizeTagRefs(v.Tags);
             v.IgnoredBranches = (v.IgnoredBranches ?? [])
                 .Where(b => !string.IsNullOrWhiteSpace(b)).Select(b => b.Trim()).Distinct(StringComparer.Ordinal).ToList();
             v.DisplayName = string.IsNullOrWhiteSpace(v.DisplayName) ? null : v.DisplayName.Trim();
@@ -117,7 +120,7 @@ public sealed class AppConfig
             repos[PathUtil.Normalize(k)] = v;
         }
         Repos = repos;
-        foreach (var r in Roots) r.Tags ??= [];
+        foreach (var r in Roots) r.Tags = NormalizeTagRefs(r.Tags);
         Roots.RemoveAll(r => string.IsNullOrWhiteSpace(r.Path));
         Repositories = (Repositories ?? [])
             .Where(r => r is not null && !string.IsNullOrWhiteSpace(r.Path))
@@ -133,6 +136,45 @@ public sealed class AppConfig
         if (RemoteTimeoutSeconds <= 0) RemoteTimeoutSeconds = 20;
         if (MaxParallelism < 0) MaxParallelism = 0;
     }
+
+    /// <summary>Top-level tags in their order, each with its second-level tags in their order.</summary>
+    public IEnumerable<(TagDefinition Top, IReadOnlyList<TagDefinition> Children)> TagTree() =>
+        Tags.Where(t => t.IsTopLevel).Select(top => (top,
+            (IReadOnlyList<TagDefinition>)Tags.Where(c => TagPath.Comparer.Equals(c.Parent, top.Name)).ToList()));
+
+    public TagDefinition? FindTag(string path) =>
+        Tags.FirstOrDefault(t => TagPath.Comparer.Equals(t.Path, path));
+
+    /// <summary>
+    /// Repairs tag definitions after hand editing without dropping any: a '/' in a name becomes '-', a
+    /// parent that is not a top-level tag is cleared (the tag becomes top-level), and of several tags with
+    /// the same path the first is kept.
+    /// </summary>
+    private static List<TagDefinition> NormalizeTags(List<TagDefinition>? tags)
+    {
+        var list = (tags ?? []).Where(t => t is not null && !string.IsNullOrWhiteSpace(t.Name)).ToList();
+        foreach (var t in list)
+        {
+            t.Name = t.Name.Trim().Replace(TagPath.Separator, '-');
+            t.Parent = string.IsNullOrWhiteSpace(t.Parent) ? null : t.Parent.Trim();
+            if (string.IsNullOrWhiteSpace(t.Color)) t.Color = "#3B82F6";
+        }
+        var tops = list.Where(t => t.IsTopLevel)
+            .GroupBy(t => t.Name, TagPath.Comparer)
+            .ToDictionary(g => g.Key, g => g.First().Name, TagPath.Comparer);
+        // Children take the parent's spelling; an unknown parent (or one that is itself a child) is dropped.
+        foreach (var t in list.Where(t => !t.IsTopLevel))
+            t.Parent = tops.TryGetValue(t.Parent!, out var parent) ? parent : null;
+        return list.DistinctBy(t => t.Path, TagPath.Comparer).ToList();
+    }
+
+    /// <summary>Trims tag paths of a repository or root; paths that cannot be read are kept as they are.</summary>
+    private static List<string> NormalizeTagRefs(List<string>? refs) =>
+        (refs ?? [])
+            .Where(t => !string.IsNullOrWhiteSpace(t))
+            .Select(t => TagPath.Normalize(t) ?? t.Trim())
+            .Distinct(TagPath.Comparer)
+            .ToList();
 
     public AddedRepo? FindAdded(string path) =>
         Repositories.FirstOrDefault(r => PathUtil.Same(r.Path, path));
@@ -176,7 +218,18 @@ public sealed class ScanRoot
 
 public sealed class TagDefinition
 {
+    /// <summary>The tag's own name, without its parent.</summary>
     public string Name { get; set; } = "";
+
+    /// <summary>Name of the top-level tag this one sits under; null for a top-level tag.</summary>
+    public string? Parent { get; set; }
+
+    /// <summary>How repositories and scan roots refer to this tag (see <see cref="TagPath"/>).</summary>
+    [YamlIgnore, JsonIgnore]
+    public string Path => TagPath.Combine(Parent, Name);
+
+    [YamlIgnore, JsonIgnore]
+    public bool IsTopLevel => Parent is null;
 
     /// <summary>#RRGGBB</summary>
     public string Color { get; set; } = "#3B82F6";
@@ -224,4 +277,7 @@ public sealed class UiState
     public bool CardView { get; set; }
     public List<string> Collapsed { get; set; } = [];
     public List<string> CollapsedGroups { get; set; } = [];
+
+    /// <summary>Top-level tags whose second-level tags are folded away in the side bar.</summary>
+    public List<string> CollapsedTags { get; set; } = [];
 }

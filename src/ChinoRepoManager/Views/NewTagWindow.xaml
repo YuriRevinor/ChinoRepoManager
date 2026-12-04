@@ -10,7 +10,10 @@
     <StackPanel>
         <ui:TitleBar Title="{l:T NewTagTitle}" ShowMaximize="False" ShowMinimize="False" />
         <StackPanel Margin="20,8,20,20">
-            <TextBlock Text="{l:T TagName}" />
+            <TextBlock Text="{l:T TagParent}" />
+            <ComboBox x:Name="ParentBox" Margin="0,4,0,0" HorizontalAlignment="Stretch" DisplayMemberPath="Label"
+                      SelectionChanged="OnParentChanged" />
+            <TextBlock Text="{l:T TagName}" Margin="0,12,0,0" />
             <ui:TextBox x:Name="NameBox" Margin="0,4,0,0" TextChanged="OnNameChanged" />
             <TextBlock Text="{l:T TagColor}" Margin="0,12,0,0" />
             <ItemsControl x:Name="Swatches" Margin="0,6,0,0">

@@ -286,7 +286,7 @@
                                         Background="{DynamicResource SubtleFillColorSecondaryBrush}">
                                     <StackPanel Orientation="Horizontal">
                                         <Ellipse Width="8" Height="8" Fill="{Binding Brush}" VerticalAlignment="Center" Margin="0,1,6,0" />
-                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
                                         <Button Style="{StaticResource FlatButton}" Margin="4,0,0,0" Width="18" Height="18"
                                                 ToolTip="{l:T RemoveTag}"
                                                 Command="{Binding DataContext.RemoveTagCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"

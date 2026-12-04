@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using ChinoRepoManager.Core.Config;
 using ChinoRepoManager.Localization;
 using ChinoRepoManager.Services;
 using ChinoRepoManager.ViewModels;
@@ -184,17 +185,18 @@ public partial class MainWindow
         menu.Closed += OnRepoMenuClosed;
 
         tagsMenu.Items.Clear();
-        foreach (var def in _vm.Config.Tags)
+        // One tick-able entry for a tag path; a top-level tag with second-level tags opens a sub menu instead,
+        // whose first entry is the top-level tag itself.
+        MenuItem TagEntry(string path, string text)
         {
-            var name = def.Name;
             var chips = targets
-                .Select(i => i.Tags.FirstOrDefault(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase)))
+                .Select(i => i.Tags.FirstOrDefault(t => TagPath.Comparer.Equals(t.Name, path)))
                 .ToList();
             var have = chips.Count(c => c is not null);
-            var brush = _vm.TagBrush(name);
+            var brush = _vm.TagBrush(path);
             var entry = new MenuItem
             {
-                Header = TagHeader(name, brush, have > 0 && have < targets.Count ? $"{have}/{targets.Count}" : null),
+                Header = TagHeader(text, brush, have > 0 && have < targets.Count ? $"{have}/{targets.Count}" : null),
                 IsCheckable = true,
                 IsChecked = have == targets.Count,
                 StaysOpenOnClick = true,
@@ -209,14 +211,29 @@ public partial class MainWindow
             entry.Click += (_, _) =>
             {
                 // Same rule as before: tagged everywhere -> take it off all of them, otherwise put it on all of them.
-                var all = pending.TryGetValue(name, out var add) ? add : have == targets.Count;
+                var all = pending.TryGetValue(path, out var add) ? add : have == targets.Count;
                 var next = !all;
-                if (next == (have == targets.Count) && (have == 0 || have == targets.Count)) pending.Remove(name);
-                else pending[name] = next;
+                if (next == (have == targets.Count) && (have == 0 || have == targets.Count)) pending.Remove(path);
+                else pending[path] = next;
                 entry.IsChecked = next;
-                entry.Header = TagHeader(name, brush, null);
+                entry.Header = TagHeader(text, brush, null);
             };
-            tagsMenu.Items.Add(entry);
+            return entry;
+        }
+
+        foreach (var (top, children) in _vm.Config.TagTree())
+        {
+            if (children.Count == 0)
+            {
+                tagsMenu.Items.Add(TagEntry(top.Path, top.Name));
+                continue;
+            }
+            var used = targets.Count(i => i.TagNames.Any(n => TagPath.IsAtOrUnder(n, top.Path)));
+            var sub = new MenuItem { Header = TagHeader(top.Name, _vm.TagBrush(top.Path), used > 0 ? $"{used}/{targets.Count}" : null) };
+            sub.Items.Add(TagEntry(top.Path, Loc.F("TagItself", top.Name)));
+            sub.Items.Add(new Separator());
+            foreach (var child in children) sub.Items.Add(TagEntry(child.Path, child.Name));
+            tagsMenu.Items.Add(sub);
         }
         if (tagsMenu.Items.Count > 0) tagsMenu.Items.Add(new Separator());
         var create = new MenuItem
@@ -230,6 +247,37 @@ public partial class MainWindow
             KeepSelection(list, targets, () => _vm.NewTagFor(targets));
         };
         tagsMenu.Items.Add(create);
+    }
+
+    /// <summary>
+    /// The tag area's menu: on a top-level tag with second-level tags, "Fold"/"Unfold" them; on any tag,
+    /// "New second-level tag…" below that tag's top-level tag.
+    /// </summary>
+    private void OnTagNavMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (sender is not FrameworkElement { ContextMenu: { } menu }) return;
+        // Unlike FindItem, this goes on through buttons: the fold area is a button.
+        var d = e.OriginalSource as DependencyObject;
+        while (d is not null and not ListBoxItem)
+            d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
+        var entry = (d as ListBoxItem)?.DataContext as NavEntry;
+        if (menu.Items.OfType<MenuItem>().FirstOrDefault(m => Equals(m.Tag, "FoldTag")) is { } fold)
+        {
+            fold.Visibility = entry is { HasChildren: true } ? Visibility.Visible : Visibility.Collapsed;
+            fold.Header = Loc.Get(entry is { IsExpanded: false } ? "MenuUnfoldTag" : "MenuFoldTag");
+            fold.CommandParameter = entry;
+        }
+        if (menu.Items.OfType<MenuItem>().FirstOrDefault(m => Equals(m.Tag, "NewChildTag")) is not { } item) return;
+        if (entry is { Kind: NavKind.Tag, TagName: { } path })
+        {
+            item.Header = Loc.F("MenuNewChildTag", TagPath.Top(path));
+            item.CommandParameter = entry;
+            item.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            item.Visibility = Visibility.Collapsed;
+        }
     }
 
     /// <summary>Saves the tag changes made in the repository menu that just closed.</summary>

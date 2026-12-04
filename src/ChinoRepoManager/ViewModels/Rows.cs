@@ -20,13 +20,17 @@ public sealed class GroupHeaderRow(TagGroup group, int count, int issues) : List
     public bool HasIssues => Issues > 0;
 }
 
-/// <summary>A tag group of the main list (or the "untagged" group when <see cref="TagName"/> is null).</summary>
-public sealed partial class TagGroup(string key, string? tagName, string title, Brush brush) : ObservableObject
+/// <summary>
+/// A tag group of the main list (or the "untagged" group when <see cref="TagName"/> is null). A second-level
+/// tag is a sub group inside its top-level tag's group.
+/// </summary>
+public sealed partial class TagGroup(string key, string? tagName, string title, Brush brush, bool isSub) : ObservableObject
 {
     public string Key { get; } = key;
     public string? TagName { get; } = tagName;
     public string Title { get; } = title;
     public Brush Brush { get; } = brush;
+    public bool IsSub { get; } = isSub;
 
     [ObservableProperty]
     private bool _isExpanded = true;
@@ -54,6 +58,14 @@ public sealed partial class NavEntry(NavKind kind, string? tagName = null) : Obs
     public string Key => Kind == NavKind.Tag ? "tag:" + TagName : Kind.ToString();
     public bool IsTag => Kind == NavKind.Tag;
     public bool IsTagFilter => Kind is NavKind.AllTags or NavKind.Tag or NavKind.Untagged;
+
+    /// <summary>0 for a top-level tag (and every other entry), 1 for a second-level tag.</summary>
+    public int Level { get; init; }
+
+    /// <summary>A top-level tag with second-level tags below it, which it can fold away.</summary>
+    public bool HasChildren { get; init; }
+
+    public bool IsExpanded { get; init; } = true;
 
     [ObservableProperty]
     private string _title = "";

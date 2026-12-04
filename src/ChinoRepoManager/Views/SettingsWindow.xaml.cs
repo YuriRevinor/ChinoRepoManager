@@ -1,4 +1,7 @@
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using ChinoRepoManager.Localization;
 using ChinoRepoManager.Services;
 using ChinoRepoManager.ViewModels;
 
@@ -16,6 +19,28 @@ public partial class SettingsWindow
         DataContext = _vm;
         InitializeComponent();
         ThemeService.Attach(this);
+    }
+
+    /// <summary>Drops down the top-level tags the ticked tags can be moved under.</summary>
+    private void OnMoveUnderClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement button) return;
+        var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Bottom };
+        foreach (var top in _vm.TopTags)
+        {
+            var dot = new System.Windows.Shapes.Ellipse
+            {
+                Width = 9, Height = 9,
+                Fill = Palette.Make(top.Color),
+            };
+            menu.Items.Add(new MenuItem
+            {
+                Header = top.Name, Icon = dot,
+                Command = _vm.MoveCheckedUnderCommand, CommandParameter = top,
+            });
+        }
+        if (menu.Items.Count == 0) menu.Items.Add(new MenuItem { Header = Loc.Get("NoTopTags"), IsEnabled = false });
+        menu.IsOpen = true;
     }
 
     private void OnSave(object sender, RoutedEventArgs e)

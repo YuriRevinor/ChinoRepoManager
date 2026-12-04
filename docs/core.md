@@ -43,9 +43,9 @@
 | `repositories` | 空 | 白名单：直接添加的仓库（`path`、`submodules`=false），不经扫描直接显示 |
 | `hiddenRepos` | 空 | 已从列表移除的仓库路径；它们以及扫描到的下层仓库都不显示 |
 | `excludes` | node_modules 等 | 黑名单 glob |
-| `tags` | 空 | 标签定义（名称、颜色） |
+| `tags` | 空 | 标签定义（`name`、`color`、`parent`：一级标签名，空 = 一级）。仓库和扫描根用路径引用标签：`工作`、`工作/AI`；比较不区分大小写。加载时修复：名称里的 `/` 换成 `-`，上级不存在或本身是二级时降为一级，同路径去重 |
 | `repos` | 空 | 按仓库路径的设置：`tags`、`pushScope`、`pushRemote`、`branchTargets`、`skipPushCheck`、`ignoredBranches`（不追踪的分支：列出但不比较、不报告）、`displayName`（只在本程序显示的名字）；空条目保存时自动删除 |
-| `ui` | | 窗口位置大小、筛选开关、列表 / 卡片视图（`cardView`）、折叠状态 |
+| `ui` | | 窗口位置大小、筛选开关、列表 / 卡片视图（`cardView`）、折叠状态（含侧栏收起的一级标签 `collapsedTags`） |
 
 读取失败时把原文件另存为 `config.yaml.broken` 并使用默认值。
 
@@ -126,3 +126,4 @@
 | [ui/003-20261205-侧栏筛选与上游更新](ui/003-20261205-侧栏筛选与上游更新.md) | （跨模块）`HasUpstreamUpdates`；`skipPushCheck` 改为只不报告未推送 |
 | [ui/008-20261205-浏览器打开远程仓库](ui/008-20261205-浏览器打开远程仓库.md) | （跨模块）读取远端时记录 GitHub 首页地址（`GitHubRemote`、`RepoStatus.GitHubPages`） |
 | [ui/011-20261205-添加仓库带上选中标签](ui/011-20261205-添加仓库带上选中标签.md) | （跨模块）配置项 `tagAddedRepos` |
+| [ui/014-20261205-两级标签](ui/014-20261205-两级标签.md) | （跨模块）`TagPath`、`tags[].parent`、`ui.collapsedTags`、`TagTree()` |

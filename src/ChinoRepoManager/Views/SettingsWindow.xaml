@@ -294,14 +294,33 @@
             <TabItem Header="{l:T TabTags}">
                 <DockPanel Margin="4,12,12,12">
                     <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="0,0,0,10" Text="{l:T TagsHint}" />
-                    <ui:Button DockPanel.Dock="Top" HorizontalAlignment="Left" Margin="0,0,0,10" Appearance="Primary"
-                               Icon="{ui:SymbolIcon Add24}" Content="{l:T AddTagButton}" Command="{Binding AddTagCommand}" />
+                    <!-- tick tags, then act on all ticked ones at once -->
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <ui:Button Appearance="Primary" Margin="0,0,6,6" Icon="{ui:SymbolIcon Add24}" Content="{l:T AddTagButton}"
+                                   Command="{Binding AddTagCommand}" />
+                        <ui:Button Margin="0,0,6,6" Icon="{ui:SymbolIcon ArrowExportUp24}" Content="{l:T BtnMakeTopLevel}"
+                                   ToolTip="{l:T TipMakeTopLevel}" IsEnabled="{Binding HasCheckedTags}"
+                                   Command="{Binding MakeCheckedTopLevelCommand}" />
+                        <ui:Button Margin="0,0,6,6" Icon="{ui:SymbolIcon ArrowEnterLeft24}" IsEnabled="{Binding HasCheckedTags}"
+                                   ToolTip="{l:T TipMoveUnder}" Click="OnMoveUnderClick">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{l:T BtnMoveUnder}" VerticalAlignment="Center" />
+                                <ui:SymbolIcon Symbol="ChevronDown16" FontSize="12" Margin="6,1,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </ui:Button>
+                        <ui:Button Margin="0,0,6,6" Icon="{ui:SymbolIcon Delete24}" Content="{l:T BtnDeleteChecked}"
+                                   IsEnabled="{Binding HasCheckedTags}" Command="{Binding RemoveCheckedTagsCommand}" />
+                    </WrapPanel>
+                    <CheckBox DockPanel.Dock="Top" Margin="12,0,0,6" Content="{l:T SelectAll}" IsThreeState="False"
+                              IsChecked="{Binding AllTagsChecked}" />
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <ItemsControl ItemsSource="{Binding Tags}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:TagEdit}">
-                                    <Border Style="{StaticResource Card}" Margin="0,0,0,8" Padding="12,8">
+                                    <Border x:Name="Row" Style="{StaticResource Card}" Margin="0,0,0,8" Padding="12,8">
                                         <DockPanel>
+                                            <CheckBox DockPanel.Dock="Left" MinWidth="0" Margin="0,0,4,0" VerticalAlignment="Center"
+                                                      IsChecked="{Binding IsChecked}" />
                                             <ComboBox DockPanel.Dock="Left" Width="90" Margin="0,0,10,0"
                                                       ItemsSource="{Binding DataContext.Colors, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                       SelectedItem="{Binding Color}">
@@ -312,13 +331,20 @@
                                                     </DataTemplate>
                                                 </ComboBox.ItemTemplate>
                                             </ComboBox>
-                                            <ui:Button DockPanel.Dock="Right" Margin="10,0,0,0" Icon="{ui:SymbolIcon Delete24}"
-                                                       ToolTip="{l:T Remove}"
-                                                       Command="{Binding DataContext.RemoveTagCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            <!-- top-level tags: add a second-level tag below; the same space on the others keeps rows in line -->
+                                            <ui:Button x:Name="AddChild" DockPanel.Dock="Right" Margin="10,0,0,0" Icon="{ui:SymbolIcon Add24}"
+                                                       ToolTip="{l:T AddChildTag}"
+                                                       Command="{Binding DataContext.AddChildTagCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                        CommandParameter="{Binding}" />
                                             <ui:TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
                                         </DockPanel>
                                     </Border>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsChild}" Value="True">
+                                            <Setter TargetName="Row" Property="Margin" Value="32,0,0,8" />
+                                            <Setter TargetName="AddChild" Property="Visibility" Value="Hidden" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>

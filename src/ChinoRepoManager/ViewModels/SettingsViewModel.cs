@@ -63,8 +63,12 @@ public sealed partial class SettingsViewModel : ObservableObject
                 TagsText = string.Join(", ", r.Tags),
             });
         }
-        foreach (var t in config.Tags)
-            Tags.Add(new TagEdit { Name = t.Name, Color = t.Color, OriginalName = t.Name });
+        foreach (var (top, children) in config.TagTree())
+        {
+            var topEdit = AddTagEdit(new TagEdit { Name = top.Name, Color = top.Color, OriginalPath = top.Path });
+            foreach (var child in children)
+                AddTagEdit(new TagEdit { Name = child.Name, Color = child.Color, OriginalPath = child.Path, Parent = topEdit });
+        }
         foreach (var r in config.Repositories)
             AddedRepos.Add(new AddedRepoEdit { Path = r.Path, Submodules = r.Submodules });
         foreach (var h in config.HiddenRepos) HiddenRepos.Add(h);
@@ -179,20 +183,175 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (dialog.ShowDialog() == true) GitExtensionsPath = dialog.FileName;
     }
 
+    // ------------------------------------------------------------ tags (two levels)
+
+    /// <summary>Tags merged into another one in this session; their references follow the survivor on save.</summary>
+    private readonly List<TagEdit> _merged = [];
+
+    private TagEdit AddTagEdit(TagEdit tag)
+    {
+        tag.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(TagEdit.IsChecked)) OnCheckedChanged();
+        };
+        Tags.Add(tag);
+        return tag;
+    }
+
+    public bool HasCheckedTags => Tags.Any(t => t.IsChecked);
+
+    /// <summary>The "select all" box: on, off, or mixed (null).</summary>
+    public bool? AllTagsChecked
+    {
+        get => Tags.Count > 0 && Tags.All(t => t.IsChecked) ? true : Tags.Any(t => t.IsChecked) ? null : false;
+        set
+        {
+            foreach (var t in Tags) t.IsChecked = value == true;
+        }
+    }
+
+    private void OnCheckedChanged()
+    {
+        OnPropertyChanged(nameof(HasCheckedTags));
+        OnPropertyChanged(nameof(AllTagsChecked));
+    }
+
+    /// <summary>Top-level tags, for the "Move under" menu.</summary>
+    public IEnumerable<TagEdit> TopTags => Tags.Where(t => !t.IsChild);
+
     [RelayCommand]
-    private void AddTag()
+    private void AddTag() => AddTagUnder(null);
+
+    /// <summary>Adds a second-level tag below a top-level one, in its colour.</summary>
+    [RelayCommand]
+    private void AddChildTag(TagEdit? parent)
+    {
+        if (parent is { IsChild: false }) AddTagUnder(parent);
+    }
+
+    private void AddTagUnder(TagEdit? parent)
     {
         var n = 1;
         string name;
         do name = Loc.F("NewTagName", n++);
-        while (Tags.Any(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase)));
-        Tags.Add(new TagEdit { Name = name, Color = Palette.TagColors[Tags.Count % Palette.TagColors.Length] });
+        while (Tags.Any(t => t.Parent == parent && TagPath.Comparer.Equals(t.Name.Trim(), name)));
+        AddTagEdit(new TagEdit
+        {
+            Name = name,
+            Parent = parent,
+            Color = parent?.Color ?? Palette.TagColors[Tags.Count % Palette.TagColors.Length],
+        });
+        ReorderTags();
     }
 
+    /// <summary>The ticked second-level tags become top-level tags.</summary>
     [RelayCommand]
-    private void RemoveTag(TagEdit? tag)
+    private async Task MakeCheckedTopLevel()
     {
-        if (tag is not null) Tags.Remove(tag);
+        var moves = Tags.Where(t => t.IsChecked && t.IsChild).Select(t => (t, (TagEdit?)null)).ToList();
+        await MoveAsync(moves);
+    }
+
+    /// <summary>
+    /// The ticked tags go under <paramref name="parent"/>; a ticked top-level tag takes its second-level tags
+    /// along, all side by side under the new parent.
+    /// </summary>
+    [RelayCommand]
+    private async Task MoveCheckedUnder(TagEdit? parent)
+    {
+        if (parent is null || parent.IsChild) return;
+        var moving = new List<TagEdit>();
+        foreach (var t in Tags.Where(t => t.IsChecked && t != parent && t.Parent != parent).ToList())
+        {
+            // Second-level tags first, so a top-level tag has none left when it moves.
+            moving.AddRange(Tags.Where(c => c.Parent == t && c != parent && !moving.Contains(c)));
+            if (!moving.Contains(t)) moving.Add(t);
+        }
+        await MoveAsync(moving.Select(t => (t, (TagEdit?)parent)).ToList());
+    }
+
+    /// <summary>
+    /// Gives tags a new parent (null: top-level). A tag whose new path is already taken merges into the tag
+    /// there, after asking; the merged tag goes away and its repositories get the other one.
+    /// </summary>
+    private async Task MoveAsync(List<(TagEdit Tag, TagEdit? Parent)> moves)
+    {
+        if (moves.Count == 0) return;
+        TagEdit? Existing(TagEdit tag, TagEdit? parent) => Tags.FirstOrDefault(o =>
+            o != tag && o.Parent == parent && !moves.Any(m => m.Tag == o) && TagPath.Comparer.Equals(o.Name.Trim(), tag.Name.Trim()));
+
+        var merges = moves.Select(m => (m.Tag, Into: Existing(m.Tag, m.Parent))).Where(m => m.Into is not null).ToList();
+        if (merges.Count > 0)
+        {
+            var lines = string.Join("\n", merges.Select(m => $"{TagText.Label(m.Tag.NewPath)} → {TagText.Label(m.Into!.NewPath)}"));
+            if (!await ConfirmAsync(Loc.Get("TagMergeTitle"), Loc.F("TagMergeMessage", lines), Loc.Get("TagMerge"))) return;
+        }
+        foreach (var (tag, parent) in moves)
+        {
+            if (Existing(tag, parent) is { } into)
+            {
+                tag.MergedInto = into;
+                _merged.Add(tag);
+                Tags.Remove(tag);
+            }
+            else
+            {
+                tag.Parent = parent;
+            }
+        }
+        ReorderTags();
+        OnCheckedChanged();
+    }
+
+    /// <summary>Deletes the ticked tags; a top-level tag takes its second-level tags along. Asks first.</summary>
+    [RelayCommand]
+    private async Task RemoveCheckedTags()
+    {
+        var doomed = Tags.Where(t => t.IsChecked).ToList();
+        doomed.AddRange(Tags.Where(c => c.Parent is { } p && doomed.Contains(p) && !doomed.Contains(c)).ToList());
+        if (doomed.Count == 0) return;
+        if (!await ConfirmAsync(Loc.Get("TagDeleteTitle"), Loc.F("TagDeleteMany", doomed.Count), Loc.Get("Remove"))) return;
+        foreach (var t in doomed) Tags.Remove(t);
+        OnCheckedChanged();
+    }
+
+    private static async Task<bool> ConfirmAsync(string title, string message, string action)
+    {
+        var box = new Wpf.Ui.Controls.MessageBox
+        {
+            Owner = System.Windows.Application.Current.Windows.OfType<System.Windows.Window>().FirstOrDefault(w => w.IsActive),
+            WindowStartupLocation = System.Windows.WindowStartupLocation.CenterOwner,
+            Title = title,
+            Content = message,
+            PrimaryButtonText = action,
+            CloseButtonText = Loc.Get("Cancel"),
+        };
+        return await box.ShowDialogAsync() == Wpf.Ui.Controls.MessageBoxResult.Primary;
+    }
+
+    /// <summary>Puts the tags in tree order: top-level tags in their order, each followed by its second-level tags.</summary>
+    private void ReorderTags()
+    {
+        var order = Tags.Where(t => !t.IsChild).SelectMany(top => Tags.Where(c => c.Parent == top).Prepend(top)).ToList();
+        order.AddRange(Tags.Where(t => !order.Contains(t)));
+        for (var i = 0; i < order.Count; i++)
+        {
+            var at = Tags.IndexOf(order[i]);
+            if (at != i) Tags.Move(at, i);
+        }
+    }
+
+    /// <summary>The first problem with the tags, or null.</summary>
+    private string? ValidateTags()
+    {
+        foreach (var t in Tags)
+        {
+            var name = t.Name.Trim();
+            if (name.Length == 0) return Loc.Get("ErrTagEmpty");
+            if (!TagPath.IsValidName(name)) return Loc.Get("ErrTagSlash");
+        }
+        var paths = Tags.Select(t => t.NewPath).ToList();
+        return paths.Distinct(TagPath.Comparer).Count() != paths.Count ? Loc.Get("ErrTagDuplicate") : null;
     }
 
     [RelayCommand]
@@ -203,15 +362,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool Apply(out bool rescan, out bool gitChanged)
     {
         rescan = gitChanged = false;
-        var tagNames = Tags.Select(t => t.Name.Trim()).ToList();
-        if (tagNames.Any(string.IsNullOrEmpty))
+        if (ValidateTags() is { } tagError)
         {
-            Error = Loc.Get("ErrTagEmpty");
-            return false;
-        }
-        if (tagNames.Distinct(StringComparer.OrdinalIgnoreCase).Count() != tagNames.Count)
-        {
-            Error = Loc.Get("ErrTagDuplicate");
+            Error = tagError;
             return false;
         }
         Error = null;
@@ -239,27 +392,27 @@ public sealed partial class SettingsViewModel : ObservableObject
                  !newHidden.SequenceEqual(_config.HiddenRepos);
         gitChanged = (_config.GitPath ?? "") != GitPath.Trim();
 
-        // Renamed tags follow into every repository and root; deleted tags disappear everywhere.
-        var renames = Tags.Where(t => t.OriginalName is not null && t.OriginalName != t.Name.Trim())
-            .ToDictionary(t => t.OriginalName!, t => t.Name.Trim(), StringComparer.OrdinalIgnoreCase);
-        var kept = new HashSet<string>(tagNames, StringComparer.OrdinalIgnoreCase);
-        List<string> Fix(List<string> list) => list
-            .Select(t => renames.TryGetValue(t, out var n) ? n : t)
-            .Where(kept.Contains)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
-        foreach (var repo in _config.Repos.Values) repo.Tags = Fix(repo.Tags);
-        foreach (var root in newRoots)
+        // Renamed tags (a new name or a new parent) follow into every repository and root, a top-level tag's
+        // second-level tags along with it; deleted tags disappear from repositories. Tags typed into a root
+        // that do not exist yet are defined when the main window applies the settings.
+        var renames = Tags.Where(t => t.OriginalPath is not null && t.OriginalPath != t.NewPath)
+            .ToDictionary(t => t.OriginalPath!, t => t.NewPath, TagPath.Comparer);
+        // A merged tag's references go to the tag it ended up in, unless that one was deleted afterwards.
+        foreach (var m in _merged.Where(m => m.OriginalPath is not null))
         {
-            root.Tags = root.Tags.Select(t => renames.TryGetValue(t, out var n) ? n : t)
-                .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            // New tags typed into a root become definitions too.
-            foreach (var t in root.Tags.Where(t => !kept.Contains(t)))
-            {
-                kept.Add(t);
-                Tags.Add(new TagEdit { Name = t, Color = Palette.TagColors[Tags.Count % Palette.TagColors.Length] });
-            }
+            var into = m.MergedInto;
+            while (into?.MergedInto is not null) into = into.MergedInto;
+            if (into is not null && Tags.Contains(into)) renames[m.OriginalPath!] = into.NewPath;
         }
+        var kept = new HashSet<string>(Tags.Select(t => t.NewPath), TagPath.Comparer);
+        List<string> Rename(IEnumerable<string> list) =>
+            list.Select(t => TagPath.Rename(t, renames)).Distinct(TagPath.Comparer).ToList();
+        foreach (var repo in _config.Repos.Values) repo.Tags = Rename(repo.Tags).Where(kept.Contains).ToList();
+        foreach (var root in newRoots) root.Tags = Rename(root.Tags);
+        _config.Ui.CollapsedTags = Rename(_config.Ui.CollapsedTags);
+        _config.Ui.CollapsedGroups = _config.Ui.CollapsedGroups
+            .Select(k => k.StartsWith("tag:", StringComparison.Ordinal) ? "tag:" + TagPath.Rename(k[4..], renames) : k)
+            .Distinct().ToList();
 
         _config.Language = Language.Value;
         _config.Theme = Theme.Value;
@@ -278,13 +431,17 @@ public sealed partial class SettingsViewModel : ObservableObject
         _config.Excludes = newExcludes;
         _config.Repositories = newAdded;
         _config.HiddenRepos = newHidden;
-        _config.Tags = Tags.Select(t => new TagDefinition { Name = t.Name.Trim(), Color = t.Color }).ToList();
+        _config.Tags = Tags.Select(t => new TagDefinition
+        {
+            Name = t.Name.Trim(), Parent = t.Parent?.Name.Trim(), Color = t.Color,
+        }).ToList();
         return true;
     }
 
     private static List<string> SplitTags(string? text) =>
         (text ?? "").Split([',', '，', ';', '；'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .Select(t => TagPath.Normalize(t) ?? t)
+        .Distinct(TagPath.Comparer)
         .ToList();
 
     private static bool Same(List<ScanRoot> a, List<ScanRoot> b) =>
@@ -308,11 +465,24 @@ public sealed partial class AddedRepoEdit : ObservableObject
     [ObservableProperty] private bool _submodules;
 }
 
+/// <summary>One tag in the settings window; <see cref="Parent"/> is its top-level tag, or null.</summary>
 public sealed partial class TagEdit : ObservableObject
 {
     [ObservableProperty] private string _name = "";
     [ObservableProperty] private string _color = "#3B82F6";
+    [ObservableProperty] private bool _isChecked;
 
-    /// <summary>Name when the window opened; null for a tag added in this session.</summary>
-    public string? OriginalName { get; init; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsChild))]
+    private TagEdit? _parent;
+
+    /// <summary>Path when the window opened; null for a tag added in this session.</summary>
+    public string? OriginalPath { get; init; }
+
+    /// <summary>Set when this tag was merged into another one.</summary>
+    public TagEdit? MergedInto { get; set; }
+
+    public bool IsChild => Parent is not null;
+
+    public string NewPath => TagPath.Combine(Parent?.Name.Trim(), Name.Trim());
 }

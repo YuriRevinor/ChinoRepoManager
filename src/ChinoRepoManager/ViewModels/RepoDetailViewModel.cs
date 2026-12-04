@@ -43,10 +43,8 @@ public sealed partial class RepoDetailViewModel : ObservableObject
 
         OwnTags = item.Tags.Where(t => !t.Inherited).ToList();
         InheritedTags = item.Tags.Where(t => t.Inherited).ToList();
-        TagSuggestions = owner.AllTagNames
-            .Where(n => !item.TagNames.Contains(n))
-            .Order(StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        // Tree order: each top-level tag followed by its second-level tags.
+        TagSuggestions = owner.AllTagPaths.Where(n => !item.TagNames.Contains(n)).ToList();
         // Origin and the remotes the push settings name get buttons of their own; the rest go in a drop-down.
         (PinnedPages, MorePages) = RemotePage.Split(s?.GitHubPages, settings);
         MorePagesLabel = Loc.Get(PinnedPages.Count == 0 ? "BtnRemotePages" : "BtnOtherRemotes");
@@ -178,17 +176,10 @@ public sealed partial class RepoDetailViewModel : ObservableObject
     [RelayCommand]
     private void AddTag()
     {
-        var name = NewTag.Trim();
-        if (name.Length == 0) return;
+        // "Name" or "Top/Name"; missing definitions (and a missing top-level tag) are created on save.
+        if (Owner.CanonicalTagPath(NewTag) is not { } path) return;
         var tags = Owner.Config.GetOrAddRepo(Path).Tags;
-        if (!tags.Contains(name, StringComparer.OrdinalIgnoreCase))
-        {
-            // Reuse the spelling of an existing tag.
-            var existing = Owner.Config.Tags.FirstOrDefault(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase));
-            if (existing is null)
-                Owner.Config.Tags.Add(new TagDefinition { Name = name, Color = Owner.NextTagColor() });
-            tags.Add(existing?.Name ?? name);
-        }
+        if (!tags.Contains(path, TagPath.Comparer)) tags.Add(path);
         NewTag = "";
         _ = Owner.OnRepoSettingsChangedAsync(Item, reinspect: false);
     }
@@ -197,7 +188,7 @@ public sealed partial class RepoDetailViewModel : ObservableObject
     private void RemoveTag(string? name)
     {
         if (name is null) return;
-        Owner.Config.GetOrAddRepo(Path).Tags.RemoveAll(t => string.Equals(t, name, StringComparison.OrdinalIgnoreCase));
+        Owner.Config.GetOrAddRepo(Path).Tags.RemoveAll(t => TagPath.Comparer.Equals(t, name));
         _ = Owner.OnRepoSettingsChangedAsync(Item, reinspect: false);
     }
 }

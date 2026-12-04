@@ -16,7 +16,18 @@ public enum ChipKind
 /// <summary>A small coloured badge (e.g. "3 modified", "↑2").</summary>
 public sealed record Chip(string Text, ChipKind Kind, string? Tip = null);
 
-public sealed record TagChip(string Name, Brush Brush, bool Inherited);
+/// <summary>A tag on a repository; <see cref="Name"/> is the tag's path ("Work" or "Work/AI").</summary>
+public sealed record TagChip(string Name, Brush Brush, bool Inherited)
+{
+    public string Label => TagText.Label(Name);
+}
+
+public static class TagText
+{
+    /// <summary>How a tag path is shown: "Work", or "Work / AI" for a second-level tag.</summary>
+    public static string Label(string path) =>
+        TagPath.Split(path) is ({ } parent, var name) ? $"{parent} / {name}" : path;
+}
 
 /// <summary>The GitHub page of one remote.</summary>
 public sealed record RemotePage(string Name, string Url)
