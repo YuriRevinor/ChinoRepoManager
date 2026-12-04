@@ -203,6 +203,7 @@ public sealed class UiState
     public double DetailWidth { get; set; } = 380;
     public bool OnlyIssues { get; set; }
     public bool GroupByTag { get; set; } = true;
+    public bool CardView { get; set; }
     public List<string> Collapsed { get; set; } = [];
     public List<string> CollapsedGroups { get; set; } = [];
 }

@@ -42,6 +42,7 @@ public sealed partial class MainViewModel : ObservableObject
         EnsureTagDefinitions();
         _onlyIssues = Config.Ui.OnlyIssues;
         _groupByTag = Config.Ui.GroupByTag;
+        _cardView = Config.Ui.CardView;
         Loc.Instance.LanguageChanged += (_, _) => OnLanguageChanged();
         _remoteTimer.Tick += async (_, _) =>
         {
@@ -65,6 +66,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _searchText = "";
     [ObservableProperty] private bool _onlyIssues;
     [ObservableProperty] private bool _groupByTag;
+    [ObservableProperty] private bool _cardView;
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private bool _progressIndeterminate;
     [ObservableProperty] private double _progress;
@@ -102,6 +104,8 @@ public sealed partial class MainViewModel : ObservableObject
         Config.Ui.GroupByTag = value;
         RebuildRows();
     }
+
+    partial void OnCardViewChanged(bool value) => Config.Ui.CardView = value;
 
     partial void OnSelectedRowChanged(ListRow? value)
     {
@@ -815,14 +819,39 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void NewTag()
     {
-        var dialog = new Views.NewTagWindow(this) { Owner = Application.Current.MainWindow };
-        if (dialog.ShowDialog() != true) return;
-        Config.Tags.Add(new TagDefinition { Name = dialog.TagName, Color = dialog.TagColor });
+        if (AskNewTag() is null) return;
         EnsureTagDefinitions();
         SaveConfig();
         _groups.Clear();
         BuildNav();
         RebuildRows();
+    }
+
+    /// <summary>Shows the new-tag dialog and adds the definition; returns the name, or null when cancelled.</summary>
+    private string? AskNewTag()
+    {
+        var dialog = new Views.NewTagWindow(this) { Owner = Application.Current.MainWindow };
+        if (dialog.ShowDialog() != true) return null;
+        Config.Tags.Add(new TagDefinition { Name = dialog.TagName, Color = dialog.TagColor });
+        return dialog.TagName;
+    }
+
+    /// <summary>Context menu: creates a tag and puts it on the repository at once.</summary>
+    public void NewTagFor(RepoItem item)
+    {
+        if (AskNewTag() is not { } name) return;
+        Config.GetOrAddRepo(item.Path).Tags.Add(name);
+        _groups.Clear();
+        _ = OnRepoSettingsChangedAsync(item, reinspect: false);
+    }
+
+    /// <summary>Context menu: adds or removes one of the repository's own tags.</summary>
+    public void ToggleRepoTag(RepoItem item, string name)
+    {
+        var tags = Config.GetOrAddRepo(item.Path).Tags;
+        if (tags.RemoveAll(t => string.Equals(t, name, StringComparison.OrdinalIgnoreCase)) == 0)
+            tags.Add(name);
+        _ = OnRepoSettingsChangedAsync(item, reinspect: false);
     }
 
     // ================================================================ detail, summary, banner

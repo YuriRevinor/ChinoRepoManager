@@ -7,6 +7,7 @@
                  xmlns:l="clr-namespace:RepoRadar.Localization"
                  xmlns:vm="clr-namespace:RepoRadar.ViewModels"
                  xmlns:views="clr-namespace:RepoRadar.Views"
+                 xmlns:ctl="clr-namespace:RepoRadar.Controls"
                  mc:Ignorable="d"
                  d:DataContext="{d:DesignInstance vm:MainViewModel}"
                  Title="RepoRadar" Icon="/Assets/RepoRadar.ico"
@@ -19,6 +20,53 @@
     </ui:FluentWindow.InputBindings>
 
     <ui:FluentWindow.Resources>
+        <!-- Context menu of a repository row or card (DataContext: RepoRow) -->
+        <ContextMenu x:Key="RepoMenu" x:Shared="False">
+            <MenuItem Header="{l:T MenuOpenGitExt}" FontWeight="SemiBold"
+                      Command="{Binding Item.Owner.OpenCommand}" CommandParameter="{Binding Item}">
+                <MenuItem.Icon><ui:SymbolIcon Symbol="Open24" /></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="{l:T MenuCommit}" Command="{Binding Item.Owner.GitExtCommitCommand}" CommandParameter="{Binding Item}">
+                <MenuItem.Icon><ui:SymbolIcon Symbol="DocumentEdit24" /></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="{l:T MenuPush}" Command="{Binding Item.Owner.GitExtPushCommand}" CommandParameter="{Binding Item}">
+                <MenuItem.Icon><ui:SymbolIcon Symbol="ArrowUpload24" /></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="{l:T MenuPull}" Command="{Binding Item.Owner.GitExtPullCommand}" CommandParameter="{Binding Item}">
+                <MenuItem.Icon><ui:SymbolIcon Symbol="ArrowDownload24" /></MenuItem.Icon>
+            </MenuItem>
+            <Separator />
+            <MenuItem Header="{l:T MenuRefreshOne}" Command="{Binding Item.Owner.RefreshOneCommand}" CommandParameter="{Binding Item}">
+                <MenuItem.Icon><ui:SymbolIcon Symbol="ArrowSync24" /></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="{l:T MenuCheckRemoteOne}" Command="{Binding Item.Owner.CheckRemoteOneCommand}" CommandParameter="{Binding Item}">
+                <MenuItem.Icon><ui:SymbolIcon Symbol="CloudSync24" /></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="{l:T MenuFetch}" Command="{Binding Item.Owner.FetchCommand}" CommandParameter="{Binding Item}">
+                <MenuItem.Icon><ui:SymbolIcon Symbol="CloudArrowDown24" /></MenuItem.Icon>
+            </MenuItem>
+            <Separator />
+            <MenuItem Header="{l:T MenuOpenFolder}" Command="{Binding Item.Owner.OpenFolderCommand}" CommandParameter="{Binding Item}">
+                <MenuItem.Icon><ui:SymbolIcon Symbol="FolderOpen24" /></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="{l:T MenuOpenTerminal}" Command="{Binding Item.Owner.OpenTerminalCommand}" CommandParameter="{Binding Item}">
+                <MenuItem.Icon><ui:SymbolIcon Symbol="WindowConsole20" /></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="{l:T MenuCopyPath}" Command="{Binding Item.Owner.CopyPathCommand}" CommandParameter="{Binding Item}">
+                <MenuItem.Icon><ui:SymbolIcon Symbol="Copy24" /></MenuItem.Icon>
+            </MenuItem>
+            <Separator />
+            <!-- filled in OnRepoMenuOpening; the placeholder makes it a sub menu -->
+            <MenuItem Header="{l:T MenuTags}" Tag="TagsMenu">
+                <MenuItem.Icon><ui:SymbolIcon Symbol="Tag24" /></MenuItem.Icon>
+                <MenuItem IsEnabled="False" />
+            </MenuItem>
+            <Separator />
+            <MenuItem Header="{l:T MenuRemove}" Command="{Binding Item.Owner.RemoveRepoCommand}" CommandParameter="{Binding Item}">
+                <MenuItem.Icon><ui:SymbolIcon Symbol="Dismiss24" /></MenuItem.Icon>
+            </MenuItem>
+        </ContextMenu>
+
         <!-- Group header -->
         <DataTemplate DataType="{x:Type vm:GroupHeaderRow}">
             <Button Style="{StaticResource FlatButton}" Padding="6,4"
@@ -48,48 +96,7 @@
         <!-- Repository row -->
         <DataTemplate DataType="{x:Type vm:RepoRow}">
             <Grid MinHeight="50" Background="Transparent" ToolTip="{Binding Item.StatusTip}"
-                  ToolTipService.InitialShowDelay="900">
-                <Grid.ContextMenu>
-                    <ContextMenu>
-                        <MenuItem Header="{l:T MenuOpenGitExt}" FontWeight="SemiBold"
-                                  Command="{Binding Item.Owner.OpenCommand}" CommandParameter="{Binding Item}">
-                            <MenuItem.Icon><ui:SymbolIcon Symbol="Open24" /></MenuItem.Icon>
-                        </MenuItem>
-                        <MenuItem Header="{l:T MenuCommit}" Command="{Binding Item.Owner.GitExtCommitCommand}" CommandParameter="{Binding Item}">
-                            <MenuItem.Icon><ui:SymbolIcon Symbol="DocumentEdit24" /></MenuItem.Icon>
-                        </MenuItem>
-                        <MenuItem Header="{l:T MenuPush}" Command="{Binding Item.Owner.GitExtPushCommand}" CommandParameter="{Binding Item}">
-                            <MenuItem.Icon><ui:SymbolIcon Symbol="ArrowUpload24" /></MenuItem.Icon>
-                        </MenuItem>
-                        <MenuItem Header="{l:T MenuPull}" Command="{Binding Item.Owner.GitExtPullCommand}" CommandParameter="{Binding Item}">
-                            <MenuItem.Icon><ui:SymbolIcon Symbol="ArrowDownload24" /></MenuItem.Icon>
-                        </MenuItem>
-                        <Separator />
-                        <MenuItem Header="{l:T MenuRefreshOne}" Command="{Binding Item.Owner.RefreshOneCommand}" CommandParameter="{Binding Item}">
-                            <MenuItem.Icon><ui:SymbolIcon Symbol="ArrowSync24" /></MenuItem.Icon>
-                        </MenuItem>
-                        <MenuItem Header="{l:T MenuCheckRemoteOne}" Command="{Binding Item.Owner.CheckRemoteOneCommand}" CommandParameter="{Binding Item}">
-                            <MenuItem.Icon><ui:SymbolIcon Symbol="CloudSync24" /></MenuItem.Icon>
-                        </MenuItem>
-                        <MenuItem Header="{l:T MenuFetch}" Command="{Binding Item.Owner.FetchCommand}" CommandParameter="{Binding Item}">
-                            <MenuItem.Icon><ui:SymbolIcon Symbol="CloudArrowDown24" /></MenuItem.Icon>
-                        </MenuItem>
-                        <Separator />
-                        <MenuItem Header="{l:T MenuOpenFolder}" Command="{Binding Item.Owner.OpenFolderCommand}" CommandParameter="{Binding Item}">
-                            <MenuItem.Icon><ui:SymbolIcon Symbol="FolderOpen24" /></MenuItem.Icon>
-                        </MenuItem>
-                        <MenuItem Header="{l:T MenuOpenTerminal}" Command="{Binding Item.Owner.OpenTerminalCommand}" CommandParameter="{Binding Item}">
-                            <MenuItem.Icon><ui:SymbolIcon Symbol="WindowConsole20" /></MenuItem.Icon>
-                        </MenuItem>
-                        <MenuItem Header="{l:T MenuCopyPath}" Command="{Binding Item.Owner.CopyPathCommand}" CommandParameter="{Binding Item}">
-                            <MenuItem.Icon><ui:SymbolIcon Symbol="Copy24" /></MenuItem.Icon>
-                        </MenuItem>
-                        <Separator />
-                        <MenuItem Header="{l:T MenuRemove}" Command="{Binding Item.Owner.RemoveRepoCommand}" CommandParameter="{Binding Item}">
-                            <MenuItem.Icon><ui:SymbolIcon Symbol="Dismiss24" /></MenuItem.Icon>
-                        </MenuItem>
-                    </ContextMenu>
-                </Grid.ContextMenu>
+                  ToolTipService.InitialShowDelay="900" ContextMenu="{StaticResource RepoMenu}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="4" />
                     <ColumnDefinition Width="*" MinWidth="200" />
@@ -222,6 +229,17 @@
             <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon Settings24}" Content="{l:T Settings}"
                        Click="OnSettingsClick" />
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,16,0" VerticalAlignment="Center">
+                <!-- list / card view: radio buttons drawn as toggle buttons -->
+                <StackPanel Orientation="Horizontal" Margin="0,0,20,0">
+                    <RadioButton Style="{StaticResource {x:Type ToggleButton}}" GroupName="ViewMode" Padding="8,5"
+                                 IsChecked="{Binding CardView, Converter={StaticResource InvertBool}}" ToolTip="{l:T ViewList}">
+                        <ui:SymbolIcon Symbol="TextBulletListLtr24" FontSize="16" />
+                    </RadioButton>
+                    <RadioButton Style="{StaticResource {x:Type ToggleButton}}" GroupName="ViewMode" Padding="8,5" Margin="4,0,0,0"
+                                 IsChecked="{Binding CardView}" ToolTip="{l:T ViewCards}">
+                        <ui:SymbolIcon Symbol="GridDots24" FontSize="16" />
+                    </RadioButton>
+                </StackPanel>
                 <CheckBox Content="{l:T OnlyIssues}" IsChecked="{Binding OnlyIssues}" Margin="0,0,16,0" />
                 <CheckBox Content="{l:T GroupByTag}" IsChecked="{Binding GroupByTag}" />
             </StackPanel>
@@ -268,14 +286,25 @@
             </Grid>
 
             <!-- repository list -->
-            <Border Grid.Column="1" Style="{StaticResource Card}" Padding="0">
+            <Border Grid.Column="1" Padding="0">
+                <Border.Style>
+                    <!-- cards carry their own surface, so the card view drops the outer one -->
+                    <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding CardView}" Value="True">
+                                <Setter Property="Background" Value="Transparent" />
+                                <Setter Property="BorderThickness" Value="0" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
                     <!-- same columns as the row template; the last one leaves room for the scroll bar -->
-                    <Grid Margin="5,10,5,6">
+                    <Grid Margin="5,10,5,6" Visibility="{Binding CardView, Converter={StaticResource VisibleIfNot}}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="4" />
                             <ColumnDefinition Width="*" MinWidth="200" />
@@ -296,7 +325,89 @@
                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
                              VirtualizingPanel.ScrollUnit="Pixel"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             Visibility="{Binding CardView, Converter={StaticResource VisibleIfNot}}"
+                             ContextMenuOpening="OnRepoMenuOpening"
                              MouseDoubleClick="OnListDoubleClick" KeyDown="OnListKeyDown" />
+
+                    <!-- card view: same rows and selection as the list -->
+                    <ListBox Grid.Row="0" Grid.RowSpan="2" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}"
+                             ItemContainerStyleSelector="{StaticResource CardStyleSelector}"
+                             Background="Transparent" BorderThickness="0" Padding="0,0,4,8" Margin="-5,-5,-5,0"
+                             ScrollViewer.CanContentScroll="False"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             Visibility="{Binding CardView, Converter={StaticResource VisibleIf}}"
+                             ContextMenuOpening="OnRepoMenuOpening"
+                             MouseDoubleClick="OnListDoubleClick" KeyDown="OnListKeyDown">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <ctl:CardPanel ItemMinWidth="250" />
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBox.Resources>
+                            <DataTemplate DataType="{x:Type vm:RepoRow}">
+                                <Grid Background="Transparent" ToolTip="{Binding Item.StatusTip}"
+                                      ToolTipService.InitialShowDelay="900" ContextMenu="{StaticResource RepoMenu}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="3" Margin="5,12,0,12" CornerRadius="1.5" HorizontalAlignment="Left"
+                                            Background="{Binding Item.StatusBrush}" />
+                                    <StackPanel Grid.Column="1" Margin="10,10,12,12">
+                                        <!-- name line -->
+                                        <DockPanel LastChildFill="True">
+                                            <Grid DockPanel.Dock="Left" Width="22" VerticalAlignment="Center"
+                                                  Visibility="{Binding Item.HasChildren, Converter={StaticResource VisibleIf}}">
+                                                <Button Style="{StaticResource FlatButton}" Width="20" Height="20"
+                                                        Command="{Binding Item.Owner.ToggleExpandCommand}" CommandParameter="{Binding Item}">
+                                                    <ui:SymbolIcon x:Name="Expander" Symbol="ChevronDown20" FontSize="13"
+                                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                </Button>
+                                            </Grid>
+                                            <ui:SymbolIcon DockPanel.Dock="Left" Symbol="{Binding Item.KindIcon}" FontSize="18" Margin="0,0,8,0"
+                                                           VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            <ui:ProgressRing DockPanel.Dock="Right" IsIndeterminate="True" Width="14" Height="14" Margin="6,0,0,0"
+                                                             Visibility="{Binding Item.IsBusy, Converter={StaticResource VisibleIf}}" />
+                                            <Border DockPanel.Dock="Right" Margin="6,1,0,0" Padding="5,0,5,1" CornerRadius="3" VerticalAlignment="Center"
+                                                    Background="{StaticResource WarningSoftBrush}"
+                                                    Visibility="{Binding Item.ShowChildIssues, Converter={StaticResource VisibleIf}}">
+                                                <TextBlock Text="{Binding Item.ChildIssueText}" FontSize="11" Foreground="{StaticResource WarningBrush}" />
+                                            </Border>
+                                            <Border DockPanel.Dock="Right" Margin="6,1,0,0" Padding="5,0,5,1" CornerRadius="3" VerticalAlignment="Center"
+                                                    Background="{StaticResource NeutralSoftBrush}"
+                                                    Visibility="{Binding Item.KindLabel, Converter={StaticResource VisibleIf}}">
+                                                <TextBlock Text="{Binding Item.KindLabel}" FontSize="11"
+                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            </Border>
+                                            <TextBlock Text="{Binding Item.Name}" FontSize="14" FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding Item.Path}" Style="{StaticResource Muted}" Margin="0,3,0,0"
+                                                   ToolTip="{Binding Item.Path}" />
+                                        <!-- branch -->
+                                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                            <ui:SymbolIcon Symbol="BranchFork24" FontSize="14" Margin="0,0,5,0"
+                                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                            <TextBlock Text="{Binding Item.BranchText}" TextTrimming="CharacterEllipsis" MaxWidth="240"
+                                                       ToolTip="{Binding Item.BranchText}" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <!-- working tree and push badges -->
+                                        <WrapPanel Margin="0,6,0,0">
+                                            <ItemsControl Style="{StaticResource ChipList}" ItemsSource="{Binding Item.ChangeChips}" />
+                                            <ItemsControl Style="{StaticResource ChipList}" ItemsSource="{Binding Item.PushChips}" />
+                                        </WrapPanel>
+                                        <ItemsControl Margin="0,4,0,0" ItemsSource="{Binding Item.Tags}" ItemTemplate="{StaticResource TagTemplate}"
+                                                      ItemsPanel="{StaticResource WrapPanelTemplate}" Focusable="False" />
+                                    </StackPanel>
+                                </Grid>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Item.IsExpanded}" Value="False">
+                                        <Setter TargetName="Expander" Property="Symbol" Value="ChevronRight20" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ListBox.Resources>
+                    </ListBox>
 
                     <!-- empty state -->
                     <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="420"

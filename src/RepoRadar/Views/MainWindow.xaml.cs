@@ -109,6 +109,57 @@ public partial class MainWindow
         }
     }
 
+    /// <summary>Rebuilds the "Tags" sub menu of a repository's context menu just before it opens.</summary>
+    private void OnRepoMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        var owner = e.OriginalSource as DependencyObject;
+        while (owner is not null and not FrameworkElement { ContextMenu: not null })
+            owner = owner is Visual ? VisualTreeHelper.GetParent(owner) : LogicalTreeHelper.GetParent(owner);
+        if (owner is not FrameworkElement { ContextMenu: { } menu, DataContext: RepoRow { Item: var item } }) return;
+        if (menu.Items.OfType<MenuItem>().FirstOrDefault(m => Equals(m.Tag, "TagsMenu")) is not { } tagsMenu) return;
+
+        tagsMenu.Items.Clear();
+        foreach (var def in _vm.Config.Tags)
+        {
+            var name = def.Name;
+            var chip = item.Tags.FirstOrDefault(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase));
+            var entry = new MenuItem
+            {
+                Header = TagHeader(name, _vm.TagBrush(name)),
+                IsCheckable = true,
+                IsChecked = chip is not null,
+            };
+            if (chip is { Inherited: true })
+            {
+                // Comes from the scan root: shown, but changed only in the settings.
+                entry.IsEnabled = false;
+                entry.ToolTip = Localization.Loc.Get("TagInheritedTip");
+                ToolTipService.SetShowOnDisabled(entry, true);
+            }
+            entry.Click += (_, _) => _vm.ToggleRepoTag(item, name);
+            tagsMenu.Items.Add(entry);
+        }
+        if (tagsMenu.Items.Count > 0) tagsMenu.Items.Add(new Separator());
+        var create = new MenuItem
+        {
+            Header = Localization.Loc.Get("MenuNewTag"),
+            Icon = new Wpf.Ui.Controls.SymbolIcon { Symbol = Wpf.Ui.Controls.SymbolRegular.TagMultiple24 },
+        };
+        create.Click += (_, _) => _vm.NewTagFor(item);
+        tagsMenu.Items.Add(create);
+    }
+
+    private static StackPanel TagHeader(string name, Brush brush)
+    {
+        var panel = new StackPanel { Orientation = Orientation.Horizontal };
+        panel.Children.Add(new System.Windows.Shapes.Ellipse
+        {
+            Width = 9, Height = 9, Fill = brush, Margin = new Thickness(0, 1, 8, 0), VerticalAlignment = VerticalAlignment.Center,
+        });
+        panel.Children.Add(new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center });
+        return panel;
+    }
+
     private static ListBoxItem? FindItem(DependencyObject? d)
     {
         while (d is not null and not ListBoxItem)

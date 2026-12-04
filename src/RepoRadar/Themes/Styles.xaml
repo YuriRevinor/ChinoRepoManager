@@ -1,7 +1,8 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:vm="clr-namespace:RepoRadar.ViewModels"
-                    xmlns:conv="clr-namespace:RepoRadar.Converters">
+                    xmlns:conv="clr-namespace:RepoRadar.Converters"
+                    xmlns:ctl="clr-namespace:RepoRadar.Controls">
 
     <conv:VisibleIfConverter x:Key="VisibleIf" />
     <conv:VisibleIfConverter x:Key="VisibleIfNot" Invert="True" />
@@ -181,6 +182,47 @@
     <conv:RowStyleSelector x:Key="RowStyleSelector"
                            RepoStyle="{StaticResource RowContainer}"
                            HeaderStyle="{StaticResource HeaderContainer}" />
+
+    <!-- Card view: each repository is a card; group headers take a whole line -->
+    <Style x:Key="CardContainer" TargetType="ListBoxItem">
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="5" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Grid>
+                        <Border x:Name="Bd" CornerRadius="8" BorderThickness="1"
+                                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" />
+                        <!-- hover / selection tint on top of the card surface -->
+                        <Border x:Name="Tint" CornerRadius="8" Background="Transparent" />
+                        <ContentPresenter Margin="1" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Tint" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Tint" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="CardHeaderContainer" TargetType="ListBoxItem" BasedOn="{StaticResource HeaderContainer}">
+        <Setter Property="ctl:CardPanel.FullRow" Value="True" />
+        <Setter Property="Margin" Value="4,10,4,2" />
+    </Style>
+
+    <conv:RowStyleSelector x:Key="CardStyleSelector"
+                           RepoStyle="{StaticResource CardContainer}"
+                           HeaderStyle="{StaticResource CardHeaderContainer}" />
 
     <!-- Side bar entries -->
     <Style x:Key="NavContainer" TargetType="ListBoxItem">

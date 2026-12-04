@@ -160,6 +160,7 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <TextBlock Grid.Row="0" Text="{l:T PushRemote}" VerticalAlignment="Center" Margin="0,0,12,0" />
                         <ComboBox Grid.Row="0" Grid.Column="1" ItemsSource="{Binding PushRemoteOptions}"
@@ -169,6 +170,8 @@
                                   SelectedItem="{Binding SelectedScope}" DisplayMemberPath="Label" />
                         <ui:ToggleSwitch Grid.Row="2" Grid.ColumnSpan="2" Margin="0,12,0,0"
                                          IsChecked="{Binding SkipPushCheck}" Content="{l:T SkipPushCheck}" />
+                        <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Margin="0,4,0,0" Text="{l:T SkipPushCheckHint}"
+                                   Style="{StaticResource Muted}" TextTrimming="None" TextWrapping="Wrap" />
                     </Grid>
                 </StackPanel>
             </Border>

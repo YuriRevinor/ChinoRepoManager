@@ -42,7 +42,7 @@
 | `excludes` | node_modules 等 | 黑名单 glob |
 | `tags` | 空 | 标签定义（名称、颜色） |
 | `repos` | 空 | 按仓库路径的设置：`tags`、`pushScope`、`pushRemote`、`branchTargets`、`skipPushCheck`；空条目保存时自动删除 |
-| `ui` | | 窗口位置大小、筛选开关、折叠状态 |
+| `ui` | | 窗口位置大小、筛选开关、列表 / 卡片视图（`cardView`）、折叠状态 |
 
 读取失败时把原文件另存为 `config.json.broken` 并使用默认值。
 
