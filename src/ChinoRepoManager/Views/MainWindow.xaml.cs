@@ -94,10 +94,10 @@ public partial class MainWindow
 
     private void OnListDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        // Only a double click on a repository row (not on a chevron or the empty area) opens it.
+        // Only a double click on a repository row (not on a chevron or the empty area) runs the configured action.
         if (e.OriginalSource is DependencyObject d && FindItem(d) is { DataContext: RepoRow row })
         {
-            _vm.OpenCommand.Execute(row.Item);
+            _vm.ActivateCommand.Execute(row.Item);
             e.Handled = true;
         }
     }
@@ -106,7 +106,7 @@ public partial class MainWindow
     {
         if (e.Key == Key.Enter && _vm.SelectedItem is { } item)
         {
-            _vm.OpenCommand.Execute(item);
+            _vm.ActivateCommand.Execute(item);
             e.Handled = true;
         }
         else if (e.Key == Key.F2 && _vm.SelectedItem is { } renamed)

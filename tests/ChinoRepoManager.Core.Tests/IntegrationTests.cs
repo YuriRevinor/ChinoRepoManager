@@ -330,6 +330,12 @@ public sealed class IntegrationTests : IDisposable
         Assert.True(loaded.IsHidden(@"e:\CODE\old\"));
         Assert.True(double.IsNaN(loaded.Ui.Left)); // window position not saved yet
         Assert.Equal(PushScope.AllBranches, loaded.PushScope);
+        Assert.Equal(RepoOpenAction.Folder, loaded.DoubleClickAction); // default: open the folder
+
+        loaded.DoubleClickAction = RepoOpenAction.GitExtensions;
+        ConfigStore.SaveConfig(loaded);
+        Assert.Contains("doubleClickAction: GitExtensions", File.ReadAllText(file));
+        Assert.Equal(RepoOpenAction.GitExtensions, ConfigStore.LoadConfig().Config.DoubleClickAction);
     }
 
     [Fact]

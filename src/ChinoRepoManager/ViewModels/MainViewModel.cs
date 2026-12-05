@@ -576,6 +576,16 @@ public sealed partial class MainViewModel : ObservableObject
         if (item is not null) Report(ExternalTools.StartGitExtensions(GitExtensionsExe, GitExtCommand.Browse, item.Path));
     }
 
+    /// <summary>Double-click / Enter on a repository: the action chosen in the settings.</summary>
+    [RelayCommand]
+    private void Activate(RepoItem? item)
+    {
+        item ??= SelectedItem;
+        if (item is null) return;
+        if (Config.DoubleClickAction == RepoOpenAction.GitExtensions) Open(item);
+        else OpenFolder(item);
+    }
+
     [RelayCommand]
     private void GitExtCommit(RepoItem? item)
     {

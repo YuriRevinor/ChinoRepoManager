@@ -36,11 +36,17 @@ public sealed partial class SettingsViewModel : ObservableObject
             new(Scope.AllBranches, Loc.Get("ScopeAll")),
             new(Scope.CurrentBranch, Loc.Get("ScopeCurrent")),
         ];
+        OpenActions =
+        [
+            new(RepoOpenAction.Folder, Loc.Get("OpenActionFolder")),
+            new(RepoOpenAction.GitExtensions, Loc.Get("OpenActionGitExt")),
+        ];
 
         _language = Languages.FirstOrDefault(l => l.Value == config.Language) ?? Languages[0];
         _theme = Themes.FirstOrDefault(t => t.Value == config.Theme) ?? Themes[0];
         _gitPath = config.GitPath ?? "";
         _gitExtensionsPath = config.GitExtensionsPath ?? "";
+        _doubleClickAction = OpenActions.FirstOrDefault(a => a.Value == config.DoubleClickAction) ?? OpenActions[0];
         _maxParallelism = config.MaxParallelism;
         _refreshOnStartup = config.RefreshOnStartup;
         _groupByTag = config.Ui.GroupByTag;
@@ -80,6 +86,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public IReadOnlyList<Option<string>> Languages { get; }
     public IReadOnlyList<Option<string>> Themes { get; }
     public IReadOnlyList<Option<PushScope>> Scopes { get; }
+    public IReadOnlyList<Option<RepoOpenAction>> OpenActions { get; }
     public IReadOnlyList<string> Colors => Palette.TagColors;
 
     public string DetectedGit { get; }
@@ -90,6 +97,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private Option<string> _theme;
     [ObservableProperty] private string _gitPath;
     [ObservableProperty] private string _gitExtensionsPath;
+    [ObservableProperty] private Option<RepoOpenAction> _doubleClickAction;
     [ObservableProperty] private double? _maxParallelism;
     [ObservableProperty] private bool _refreshOnStartup;
     [ObservableProperty] private bool _groupByTag;
@@ -418,6 +426,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _config.Theme = Theme.Value;
         _config.GitPath = string.IsNullOrWhiteSpace(GitPath) ? null : GitPath.Trim();
         _config.GitExtensionsPath = string.IsNullOrWhiteSpace(GitExtensionsPath) ? null : GitExtensionsPath.Trim();
+        _config.DoubleClickAction = DoubleClickAction.Value;
         _config.MaxParallelism = (int)Math.Max(0, MaxParallelism ?? 0);
         _config.RefreshOnStartup = RefreshOnStartup;
         _config.Ui.GroupByTag = GroupByTag;

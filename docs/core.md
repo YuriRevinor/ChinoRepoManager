@@ -32,6 +32,7 @@
 | `language` | `auto` | `auto` / `zh-CN` / `en-US` |
 | `theme` | `system` | `system` / `light` / `dark` |
 | `gitPath`、`gitExtensionsPath` | 空 | 空表示自动探测 |
+| `doubleClickAction` | Folder | 双击 / Enter 仓库时：`Folder` 打开文件夹，`GitExtensions` 用 Git Extensions 打开 |
 | `maxParallelism` | 0 | 0 = 自动（CPU 核数，限制在 2–16） |
 | `refreshOnStartup` | true | 启动时自动做一次本地刷新 |
 | `tagAddedRepos` | true | 在主窗口直接添加仓库时，加上左侧选中的标签 |
@@ -127,3 +128,4 @@
 | [ui/008-20261205-浏览器打开远程仓库](ui/008-20261205-浏览器打开远程仓库.md) | （跨模块）读取远端时记录 GitHub 首页地址（`GitHubRemote`、`RepoStatus.GitHubPages`） |
 | [ui/011-20261205-添加仓库带上选中标签](ui/011-20261205-添加仓库带上选中标签.md) | （跨模块）配置项 `tagAddedRepos` |
 | [ui/014-20261205-两级标签](ui/014-20261205-两级标签.md) | （跨模块）`TagPath`、`tags[].parent`、`ui.collapsedTags`、`TagTree()` |
+| [ui/016-20261205-双击行为设置](ui/016-20261205-双击行为设置.md) | （跨模块）配置项 `doubleClickAction` |

@@ -10,6 +10,13 @@ public enum PushScope
     CurrentBranch,
 }
 
+/// <summary>What double-clicking a repository (or pressing Enter on it) does.</summary>
+public enum RepoOpenAction
+{
+    Folder,
+    GitExtensions,
+}
+
 /// <summary>Everything the user can configure. Stored as config.yaml next to the exe.</summary>
 public sealed class AppConfig
 {
@@ -28,6 +35,9 @@ public sealed class AppConfig
 
     /// <summary>Full path of GitExtensions.exe; empty = detect automatically.</summary>
     public string? GitExtensionsPath { get; set; }
+
+    /// <summary>Double-click / Enter on a repository opens its folder or Git Extensions.</summary>
+    public RepoOpenAction DoubleClickAction { get; set; } = RepoOpenAction.Folder;
 
     /// <summary>How many git processes may run at once; 0 = automatic.</summary>
     public int MaxParallelism { get; set; }
