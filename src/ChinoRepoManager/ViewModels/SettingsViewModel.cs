@@ -50,6 +50,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _maxParallelism = config.MaxParallelism;
         _refreshOnStartup = config.RefreshOnStartup;
         _groupByTag = config.Ui.GroupByTag;
+        _rememberTagFilter = config.RememberTagFilter;
         _tagAddedRepos = config.TagAddedRepos;
         _countUntracked = config.CountUntracked;
         _countStash = config.CountStash;
@@ -101,6 +102,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private double? _maxParallelism;
     [ObservableProperty] private bool _refreshOnStartup;
     [ObservableProperty] private bool _groupByTag;
+    [ObservableProperty] private bool _rememberTagFilter;
     [ObservableProperty] private bool _tagAddedRepos;
     [ObservableProperty] private bool _countUntracked;
     [ObservableProperty] private bool _countStash;
@@ -430,6 +432,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _config.MaxParallelism = (int)Math.Max(0, MaxParallelism ?? 0);
         _config.RefreshOnStartup = RefreshOnStartup;
         _config.Ui.GroupByTag = GroupByTag;
+        _config.RememberTagFilter = RememberTagFilter;
         _config.TagAddedRepos = TagAddedRepos;
         _config.CountUntracked = CountUntracked;
         _config.CountStash = CountStash;

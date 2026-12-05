@@ -20,6 +20,8 @@ public static class Strings
         ["BannerInfo"] = ("提示", "Note"),
         ["Settings"] = ("设置", "Settings"),
         ["GroupByTag"] = ("按标签分组", "Group by tag"),
+        ["RememberTagFilter"] = ("记住左侧选中的标签", "Remember the tag selected on the left"),
+        ["RememberTagFilterHint"] = ("关闭程序时记下左侧选中的标签，下次打开时自动选中它。", "The tag selected on the left when the program closes is selected again the next time it opens."),
         ["GroupByTagHint"] = ("列表和卡片按标签分组；一个仓库有多个标签时出现在每个组里。", "Group the list and cards by tag; a repository with several tags shows in each group."),
         ["SearchPlaceholder"] = ("搜索名称、路径或分支（Ctrl+F）", "Search name, path or branch (Ctrl+F)"),
         ["ColRepo"] = ("仓库", "Repository"),

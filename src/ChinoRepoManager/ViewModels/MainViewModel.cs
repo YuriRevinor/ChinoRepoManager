@@ -110,7 +110,7 @@ public sealed partial class MainViewModel : ObservableObject
         CreateGit();
         GitExtensionsExe = ExternalTools.LocateGitExtensions(Config.GitExtensionsPath);
         LoadCache();
-        BuildNav();
+        BuildNav(Config.RememberTagFilter ? Config.Ui.SelectedTag : null);
         _loading = false;
         RebuildRows();
         UpdateRemoteTimer();
@@ -833,10 +833,15 @@ public sealed partial class MainViewModel : ObservableObject
 
     // ================================================================ side bar
 
-    public void BuildNav()
+    /// <summary>Stores the side bar's tag selection for the next start, or clears it when that is turned off.</summary>
+    public void RememberNavSelection() =>
+        Config.Ui.SelectedTag = Config.RememberTagFilter ? SelectedTag?.Key : null;
+
+    /// <param name="preferredTagKey">Tag entry to select instead of the current one (used at start-up).</param>
+    public void BuildNav(string? preferredTagKey = null)
     {
         var statusKey = SelectedStatus?.Key ?? nameof(NavKind.All);
-        var tagKey = SelectedTag?.Key ?? nameof(NavKind.AllTags);
+        var tagKey = preferredTagKey ?? SelectedTag?.Key ?? nameof(NavKind.AllTags);
         var wasLoading = _loading;
         _loading = true;
         if (StatusNav.Count == 0)
@@ -862,6 +867,9 @@ public sealed partial class MainViewModel : ObservableObject
         SelectedStatus = StatusNav.FirstOrDefault(n => n.Key == statusKey) ?? StatusNav[0];
         // A second-level tag folded out of sight hands the selection to its top-level tag.
         SelectedTag = TagNav.FirstOrDefault(n => n.Key == tagKey)
+                      ?? (tagKey.StartsWith("tag:", StringComparison.Ordinal)
+                          ? TagNav.FirstOrDefault(n => n.IsTag && TagPath.Comparer.Equals(n.TagName, tagKey[4..]))
+                          : null)
                       ?? (tagKey.StartsWith("tag:", StringComparison.Ordinal)
                           ? TagNav.FirstOrDefault(n => n.IsTag && TagPath.Comparer.Equals(n.TagName, TagPath.Top(tagKey[4..])))
                           : null)

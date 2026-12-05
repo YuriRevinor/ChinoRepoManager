@@ -36,6 +36,7 @@
 | `maxParallelism` | 0 | 0 = 自动（CPU 核数，限制在 2–16） |
 | `refreshOnStartup` | true | 启动时自动做一次本地刷新 |
 | `tagAddedRepos` | true | 在主窗口直接添加仓库时，加上左侧选中的标签 |
+| `rememberTagFilter` | true | 关窗时把左侧选中的标签记到 `ui.selectedTag`（`AllTags`、`Untagged` 或 `tag:<路径>`），启动时恢复 |
 | `countUntracked`、`countStash` | true | 未跟踪文件、stash 是否算"未提交"；被 ignore 的文件永远不算 |
 | `pushScope` | `AllBranches` | 检查所有本地分支或仅当前分支，可按仓库覆盖 |
 | `remoteCheckIntervalMinutes` | 0 | 定时远端检查，0 = 只手动 |
@@ -46,7 +47,7 @@
 | `excludes` | node_modules 等 | 黑名单 glob |
 | `tags` | 空 | 标签定义（`name`、`color`、`parent`：一级标签名，空 = 一级）。仓库和扫描根用路径引用标签：`工作`、`工作/AI`；比较不区分大小写。加载时修复：名称里的 `/` 换成 `-`，上级不存在或本身是二级时降为一级，同路径去重 |
 | `repos` | 空 | 按仓库路径的设置：`tags`、`pushScope`、`pushRemote`、`branchTargets`、`skipPushCheck`、`ignoredBranches`（不追踪的分支：列出但不比较、不报告）、`displayName`（只在本程序显示的名字）；空条目保存时自动删除 |
-| `ui` | | 窗口位置大小、筛选开关、列表 / 卡片视图（`cardView`）、折叠状态（含侧栏收起的一级标签 `collapsedTags`） |
+| `ui` | | 窗口位置大小、筛选开关、列表 / 卡片视图（`cardView`）、折叠状态（含侧栏收起的一级标签 `collapsedTags`）、侧栏选中的标签（`selectedTag`） |
 
 读取失败时把原文件另存为 `config.yaml.broken` 并使用默认值。
 
@@ -129,3 +130,4 @@
 | [ui/011-20261205-添加仓库带上选中标签](ui/011-20261205-添加仓库带上选中标签.md) | （跨模块）配置项 `tagAddedRepos` |
 | [ui/014-20261205-两级标签](ui/014-20261205-两级标签.md) | （跨模块）`TagPath`、`tags[].parent`、`ui.collapsedTags`、`TagTree()` |
 | [ui/016-20261205-双击行为设置](ui/016-20261205-双击行为设置.md) | （跨模块）配置项 `doubleClickAction` |
+| [ui/017-20261205-记住选中的标签](ui/017-20261205-记住选中的标签.md) | （跨模块）配置项 `rememberTagFilter`、`ui.selectedTag` |

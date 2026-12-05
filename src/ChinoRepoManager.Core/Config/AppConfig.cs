@@ -47,6 +47,9 @@ public sealed class AppConfig
     /// <summary>Repositories added from the main window get the tag selected in its side bar.</summary>
     public bool TagAddedRepos { get; set; } = true;
 
+    /// <summary>Remember the tag selected in the side bar and select it again at start-up.</summary>
+    public bool RememberTagFilter { get; set; } = true;
+
     /// <summary>Untracked files count as uncommitted changes (ignored files never do).</summary>
     public bool CountUntracked { get; set; } = true;
 
@@ -118,6 +121,7 @@ public sealed class AppConfig
         Ui.Collapsed ??= [];
         Ui.CollapsedGroups ??= [];
         Ui.CollapsedTags ??= [];
+        Ui.SelectedTag = string.IsNullOrWhiteSpace(Ui.SelectedTag) ? null : Ui.SelectedTag.Trim();
         var repos = new Dictionary<string, RepoSettings>(StringComparer.OrdinalIgnoreCase);
         foreach (var (k, v) in Repos ?? [])
         {
@@ -290,4 +294,10 @@ public sealed class UiState
 
     /// <summary>Top-level tags whose second-level tags are folded away in the side bar.</summary>
     public List<string> CollapsedTags { get; set; } = [];
+
+    /// <summary>
+    /// The side bar's tag entry when the window was last closed: AllTags, Untagged or "tag:" + tag path;
+    /// null = nothing remembered.
+    /// </summary>
+    public string? SelectedTag { get; set; }
 }

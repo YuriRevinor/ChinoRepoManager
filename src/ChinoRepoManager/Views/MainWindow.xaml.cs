@@ -74,6 +74,7 @@ public partial class MainWindow
         ui.Height = bounds.Height;
         ui.Maximized = WindowState == WindowState.Maximized;
         ui.DetailWidth = DetailColumn.ActualWidth;
+        _vm.RememberNavSelection();
         _vm.SaveConfig();
     }
 

@@ -336,6 +336,16 @@ public sealed class IntegrationTests : IDisposable
         ConfigStore.SaveConfig(loaded);
         Assert.Contains("doubleClickAction: GitExtensions", File.ReadAllText(file));
         Assert.Equal(RepoOpenAction.GitExtensions, ConfigStore.LoadConfig().Config.DoubleClickAction);
+
+        Assert.True(loaded.RememberTagFilter); // default: on
+        Assert.Null(loaded.Ui.SelectedTag);
+        loaded.Ui.SelectedTag = "tag:work/AI";
+        ConfigStore.SaveConfig(loaded);
+        var again = ConfigStore.LoadConfig().Config;
+        Assert.Equal("tag:work/AI", again.Ui.SelectedTag);
+        again.Ui.SelectedTag = "  ";
+        again.Normalize();
+        Assert.Null(again.Ui.SelectedTag);
     }
 
     [Fact]

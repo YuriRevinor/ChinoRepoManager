@@ -56,6 +56,8 @@
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
                                 <TextBlock Text="{l:T Language}" Style="{StaticResource Label}" />
                                 <ComboBox Grid.Column="1" ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}"
@@ -69,6 +71,9 @@
                                 <ui:ToggleSwitch Grid.Row="3" Grid.ColumnSpan="2" Margin="0,14,0,0" IsChecked="{Binding GroupByTag}"
                                                  Content="{l:T GroupByTag}" />
                                 <TextBlock Grid.Row="4" Grid.ColumnSpan="2" Style="{StaticResource Hint}" Text="{l:T GroupByTagHint}" />
+                                <ui:ToggleSwitch Grid.Row="5" Grid.ColumnSpan="2" Margin="0,14,0,0" IsChecked="{Binding RememberTagFilter}"
+                                                 Content="{l:T RememberTagFilter}" />
+                                <TextBlock Grid.Row="6" Grid.ColumnSpan="2" Style="{StaticResource Hint}" Text="{l:T RememberTagFilterHint}" />
                             </Grid>
                         </Border>
 
