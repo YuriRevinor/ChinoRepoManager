@@ -895,7 +895,10 @@ public sealed partial class MainViewModel : ObservableObject
             var other = n.IsTagFilter ? SelectedStatus : SelectedTag;
             var trees = _top.Where(t => NavMatches(t, n) && NavMatches(t, other)).ToList();
             n.Count = trees.Count;
-            n.Issues = n.Kind == NavKind.Issues || other?.Kind == NavKind.Issues ? 0 : trees.Count(t => t.SubtreeHasIssue);
+            // "All" sits right above "Needs attention", whose own count already says how many need attention.
+            n.Issues = n.Kind is NavKind.Issues or NavKind.All || other?.Kind == NavKind.Issues
+                ? 0
+                : trees.Count(t => t.SubtreeHasIssue);
         }
     }
 
