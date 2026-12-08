@@ -60,7 +60,7 @@
                                    Command="{Binding Owner.GitExtPullCommand}" CommandParameter="{Binding Item}" />
                     </WrapPanel>
 
-                    <!-- open elsewhere: folder, terminal, GitHub pages -->
+                    <!-- open elsewhere: folder, terminal, remote web pages -->
                     <Border Margin="0,4,0,0" Padding="0,6,0,0" BorderThickness="0,1,0,0"
                             BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
                         <WrapPanel>

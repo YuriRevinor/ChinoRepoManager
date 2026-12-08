@@ -120,7 +120,7 @@ public partial class MainWindow
     private const string RemoteItemTag = "RemotePage";
 
     /// <summary>
-    /// Puts "open in browser" entries for the clicked repository's GitHub remotes before "Copy path": one entry
+    /// Puts "open in browser" entries for the clicked repository's remotes that have a web page before "Copy path": one entry
     /// each for origin and the remotes its push settings name, the other remotes in a sub menu.
     /// </summary>
     private void BuildRemoteItems(ContextMenu menu, RepoItem item)
@@ -129,7 +129,7 @@ public partial class MainWindow
             menu.Items.Remove(old);
         if (menu.Items.OfType<MenuItem>().FirstOrDefault(m => Equals(m.Tag, "CopyPathItem")) is not { } anchor) return;
 
-        var (pinned, others) = RemotePage.Split(item.Status?.GitHubPages, _vm.Config.FindRepo(item.Path));
+        var (pinned, others) = RemotePage.Split(item.Status?.RemotePages, _vm.Config.FindRepo(item.Path));
         var entries = pinned.Select(p => RemoteItem(Loc.F("MenuOpenRemote", p.Name), p)).ToList();
         if (others.Count > 0)
         {

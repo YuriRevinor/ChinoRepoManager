@@ -29,7 +29,7 @@ public static class TagText
         TagPath.Split(path) is ({ } parent, var name) ? $"{parent} / {name}" : path;
 }
 
-/// <summary>The GitHub page of one remote.</summary>
+/// <summary>The web page of one remote.</summary>
 public sealed record RemotePage(string Name, string Url)
 {
     /// <summary>

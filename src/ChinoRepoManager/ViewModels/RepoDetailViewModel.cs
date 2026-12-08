@@ -46,7 +46,7 @@ public sealed partial class RepoDetailViewModel : ObservableObject
         // Tree order: each top-level tag followed by its second-level tags.
         TagSuggestions = owner.AllTagPaths.Where(n => !item.TagNames.Contains(n)).ToList();
         // Origin and the remotes the push settings name get buttons of their own; the rest go in a drop-down.
-        (PinnedPages, MorePages) = RemotePage.Split(s?.GitHubPages, settings);
+        (PinnedPages, MorePages) = RemotePage.Split(s?.RemotePages, settings);
         MorePagesLabel = Loc.Get(PinnedPages.Count == 0 ? "BtnRemotePages" : "BtnOtherRemotes");
         _ready = true;
     }

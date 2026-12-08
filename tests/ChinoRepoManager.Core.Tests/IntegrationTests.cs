@@ -200,21 +200,25 @@ public sealed class IntegrationTests : IDisposable
     }
 
     [Fact]
-    public async Task GitHub_pages_come_from_remote_urls_without_credentials()
+    public async Task Remote_pages_come_from_remote_urls_without_credentials()
     {
         var repo = await NewRepo(Path.Combine(_tmp, "remotes"));
         await Git(repo, "remote", "add", "origin", "https://me:ghp_secret@github.com/me/remotes.git");
         await Git(repo, "remote", "add", "upstream", "git@github.com:them/remotes.git");
-        await Git(repo, "remote", "add", "mirror", "https://gitlab.com/me/remotes.git");
+        await Git(repo, "remote", "add", "mirror", "https://oauth2:glpat_secret@gitlab.com/me/remotes.git");
+        await Git(repo, "remote", "add", "backup", "git@gitlab.com:me/remotes.git");
         await Git(repo, "remote", "set-url", "--push", "upstream", "git@github.com:other/pushonly.git");
 
         var s = await new RepoInspector(_git).InspectAsync(new RepoEntry { Path = repo }, new InspectOptions(), null, CancellationToken.None);
 
-        Assert.Equal(3, s.Remotes.Count);
-        Assert.Equal(2, s.GitHubPages.Count);
-        Assert.Equal("https://github.com/me/remotes", s.GitHubPages["origin"]);
-        Assert.Equal("https://github.com/them/remotes", s.GitHubPages["upstream"]); // the fetch url, not pushurl
-        Assert.DoesNotContain("ghp_secret", System.Text.Json.JsonSerializer.Serialize(s, JsonStore.Options));
+        Assert.Equal(4, s.Remotes.Count);
+        Assert.Equal(3, s.RemotePages.Count); // not "backup": only http(s) urls off GitHub
+        Assert.Equal("https://gitlab.com/me/remotes", s.RemotePages["mirror"]);
+        Assert.Equal("https://github.com/me/remotes", s.RemotePages["origin"]);
+        Assert.Equal("https://github.com/them/remotes", s.RemotePages["upstream"]); // the fetch url, not pushurl
+        var json = System.Text.Json.JsonSerializer.Serialize(s, JsonStore.Options);
+        Assert.DoesNotContain("ghp_secret", json);
+        Assert.DoesNotContain("glpat_secret", json);
     }
 
     [Fact]

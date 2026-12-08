@@ -124,9 +124,9 @@ public class ParserTests
     [InlineData("ssh://git@github.com:22/owner/re_po-1", "https://github.com/owner/re_po-1")]
     [InlineData("git://github.com/owner/repo.git", "https://github.com/owner/repo")]
     [InlineData("  https://github.com/owner/repo.git  ", "https://github.com/owner/repo")]
-    [InlineData("https://gitlab.com/owner/repo.git", null)]
     [InlineData("git@gitlab.com:owner/repo.git", null)]
-    [InlineData("https://github.com.evil.example/owner/repo", null)]
+    [InlineData("ssh://git@gitlab.com/owner/repo.git", null)]
+    [InlineData("git://example.org/repo.git", null)]
     [InlineData("https://github.com/owner", null)]
     [InlineData("https://github.com/owner/repo/tree/main", null)]
     [InlineData("https://github.com/owner/.git", null)]
@@ -134,6 +134,19 @@ public class ParserTests
     [InlineData("../other", null)]
     [InlineData("file:///E:/repos/bare.git", null)]
     [InlineData("", null)]
-    public void GitHub_remote_url_becomes_the_repository_page(string url, string? expected) =>
-        Assert.Equal(expected, GitHubRemote.ToWebUrl(url));
+    // any other host: the generic rule for http(s) urls
+    [InlineData("https://gitlab.com/owner/repo.git", "https://gitlab.com/owner/repo")]
+    [InlineData("https://gitlab.com/group/sub/repo.git/", "https://gitlab.com/group/sub/repo")]
+    [InlineData("https://oauth2:glpat-secret@gitlab.example.com/a/b.git?x=1#frag", "https://gitlab.example.com/a/b")]
+    [InlineData("http://Git.Example.COM:3000/team/Repo.GIT", "http://git.example.com:3000/team/Repo")]
+    [InlineData("https://git.example.com:443/team/repo", "https://git.example.com/team/repo")]
+    [InlineData("https://bitbucket.org/owner/repo", "https://bitbucket.org/owner/repo")]
+    [InlineData("https://org@dev.azure.com/org/proj/_git/repo", "https://dev.azure.com/org/proj/_git/repo")]
+    [InlineData("https://github.com.evil.example/owner/repo", "https://github.com.evil.example/owner/repo")]
+    [InlineData("https://git.example.com/my%20repo.git", "https://git.example.com/my%20repo")]
+    [InlineData("https://git.example.com/", null)]
+    [InlineData("https://git.example.com/.git", null)]
+    [InlineData("ftp://git.example.com/repo.git", null)]
+    public void Remote_url_becomes_the_repository_page(string url, string? expected) =>
+        Assert.Equal(expected, RemoteWebPage.FromUrl(url));
 }

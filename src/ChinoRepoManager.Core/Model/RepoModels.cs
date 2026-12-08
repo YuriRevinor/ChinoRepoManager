@@ -157,8 +157,8 @@ public sealed class RepoStatus
     public bool PushIgnored { get; set; }
     public List<string> Remotes { get; set; } = [];
 
-    /// <summary>Remote name → GitHub web page, for remotes whose (fetch) url is on GitHub.</summary>
-    public Dictionary<string, string> GitHubPages { get; set; } = new(StringComparer.Ordinal);
+    /// <summary>Remote name → web page, for remotes whose (fetch) url <see cref="Git.RemoteWebPage"/> understands.</summary>
+    public Dictionary<string, string> RemotePages { get; set; } = new(StringComparer.Ordinal);
 
     public List<BranchStatus> Branches { get; set; } = [];
 
