@@ -1,8 +1,7 @@
 {
   "sdk": {
     "version": "10.0.404",
-    "rollForward": "latestPatch",
-    "paths": [ ".tool/dotnet", "$host$" ],
-    "errorMessage": "Run ./build.ps1 once: it installs the .NET 10 SDK into .tool/dotnet."
+    "rollForward": "latestFeature",
+    "errorMessage": "Needs the .NET 10 SDK, 10.0.404 or later, installed on this machine (e.g. winget install Microsoft.DotNet.SDK.10)."
   }
 }

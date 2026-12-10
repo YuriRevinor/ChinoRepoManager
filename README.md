@@ -36,7 +36,7 @@ Windows 桌面小工具：一眼看清多个 git 仓库里有没有**未提交**
 
 ## 构建
 
-需要 PowerShell 7。所有工具（.NET SDK、NuGet 包）都装在项目内的 `.tool/` 中，第一次运行会自动下载。
+需要 PowerShell 7 和本机安装的 .NET 10 SDK（10.0.404 或更高，例如 `winget install Microsoft.DotNet.SDK.10`）。NuGet 包放在环境变量 `NUGET_PACKAGES` 指定的位置，未设置时用默认的 `%USERPROFILE%\.nuget\packages`。
 
 ```powershell
 ./build.ps1          # 构建

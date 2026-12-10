@@ -40,7 +40,7 @@ docs/
 
 ## 常用命令
 
-所有命令在项目根目录的 PowerShell 7 中执行。`build.ps1` 会在缺少 SDK 时自动装到 `.tool/`。
+所有命令在项目根目录的 PowerShell 7 中执行。`build.ps1` 使用本机安装的 .NET 10 SDK（不低于 `global.json` 的版本），找不到时报错并提示安装方法，不会自动下载。
 
 | 命令 | 作用 |
 |---|---|
@@ -50,12 +50,13 @@ docs/
 | `./build.ps1 publish` | 发布到 `dist/ChinoRepoManager/`（单文件 exe，依赖 .NET 10 Desktop Runtime） |
 | `./build.ps1 publish -SelfContained` | 发布到 `dist/ChinoRepoManager-sc/`（自带运行时，体积大） |
 | `./build.ps1 clean` | 删除 bin、obj、dist |
+| `./build.ps1 env` | 显示所用的 SDK 和 NuGet 缓存目录 |
 
-不经过 `build.ps1` 直接调用 `dotnet` 时，先设置与脚本相同的环境变量（`DOTNET_ROOT`、`DOTNET_CLI_HOME`、`NUGET_PACKAGES` 指向 `.tool/` 下），不要用系统里装的 SDK 或 `%USERPROFILE%\.nuget`。
+也可以直接调用本机的 `dotnet`。NuGet 包缓存由本机用户级环境变量 `NUGET_PACKAGES`（`<nuget-cache-dir>\packages`）决定；在设置该变量之前打开的 shell 读不到它，要先从 User 作用域读出来设上（`build.ps1` 会自动这样做），否则包会落到 `%USERPROFILE%\.nuget\packages`。
 
 ## 操作约束
 
-- **工具链只放 `.tool/`**：SDK、NuGet 包缓存、CLI 主目录都在 `.tool/` 下；`.tool/` 不入库。新增构建工具也装到这里，并在 `build.ps1` 中处理安装。
+- **工具链用本机的**：.NET SDK 用本机安装的（`%ProgramFiles%\dotnet`），NuGet 缓存用本机的 `<nuget-cache-dir>`（`NUGET_PACKAGES`、`NUGET_HTTP_CACHE_PATH`、`NUGET_PLUGINS_CACHE_PATH`）；项目里不放 SDK 和包缓存，`NuGet.config` 不设 `globalPackagesFolder`。
 - **便携**：程序只在 exe 所在目录读写文件（`config.yaml`、`cache.json`）；不写注册表、不写 `%APPDATA%`。允许只读注册表（如探测 Git Extensions 安装位置）。
 - **对被监视的仓库只读**：除用户在界面上手动触发的 `git fetch` 外，不执行任何会改动仓库的 git 命令。git 调用一律经过 `GitRunner`（带 `GIT_OPTIONAL_LOCKS=0`、`GIT_TERMINAL_PROMPT=0`、超时与无窗口）。
 - **分层**：`ChinoRepoManager.Core` 不得引用 WPF 或 Windows 专属 API；界面逻辑放在 `ChinoRepoManager`。

@@ -1,6 +1,7 @@
 <#
 .SYNOPSIS
-    Chino Repo Manager build script. Every tool it needs lives under .tool/ in this folder.
+    Chino Repo Manager build script. Uses the .NET SDK installed on this machine and the
+    machine's NuGet cache (NUGET_PACKAGES); nothing is downloaded into the project.
 
 .EXAMPLE
     ./build.ps1                    # restore + build (Debug)
@@ -9,6 +10,7 @@
     ./build.ps1 publish            # dist/ChinoRepoManager/ChinoRepoManager.exe (needs .NET 10 Desktop Runtime)
     ./build.ps1 publish -SelfContained   # dist/ChinoRepoManager-sc/ChinoRepoManager.exe (no runtime needed, larger)
     ./build.ps1 clean
+    ./build.ps1 env                # show the SDK and NuGet cache folders in use
 #>
 [CmdletBinding()]
 param(
@@ -20,34 +22,42 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$Root      = $PSScriptRoot
-$Tool      = Join-Path $Root '.tool'
-$DotnetDir = Join-Path $Tool 'dotnet'
-$Dotnet    = Join-Path $DotnetDir 'dotnet.exe'
-$SdkVersion = (Get-Content (Join-Path $Root 'global.json') -Raw | ConvertFrom-Json).sdk.version
+$Root = $PSScriptRoot
+$Sdk = (Get-Content (Join-Path $Root 'global.json') -Raw | ConvertFrom-Json).sdk
+$SdkVersion = $Sdk.version
 
-# ---- Keep the whole toolchain (SDK, NuGet caches, CLI home) inside .tool -----
-$env:DOTNET_ROOT                 = $DotnetDir
-$env:DOTNET_CLI_HOME             = Join-Path $Tool 'dotnet-home'
-$env:NUGET_PACKAGES              = Join-Path $Tool 'nuget\packages'
-$env:NUGET_HTTP_CACHE_PATH       = Join-Path $Tool 'nuget\http-cache'
-$env:NUGET_PLUGINS_CACHE_PATH    = Join-Path $Tool 'nuget\plugins-cache'
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 $env:DOTNET_NOLOGO               = '1'
 $env:DOTNET_SKIP_FIRST_TIME_EXPERIENCE = '1'
-$env:DOTNET_MULTILEVEL_LOOKUP    = '0'
-$env:PATH = "$DotnetDir;$env:PATH"
 
-function Install-Sdk {
-    if ((Test-Path $Dotnet) -and (& $Dotnet --list-sdks | Select-String -SimpleMatch $SdkVersion)) { return }
-    Write-Host "Installing .NET SDK $SdkVersion into $DotnetDir ..." -ForegroundColor Cyan
-    New-Item -ItemType Directory -Force $Tool | Out-Null
-    $installer = Join-Path $Tool 'dotnet-install.ps1'
-    if (-not (Test-Path $installer)) {
-        Invoke-WebRequest -UseBasicParsing 'https://dot.net/v1/dotnet-install.ps1' -OutFile $installer
+# The NuGet cache location is a user-level setting of this machine. A shell started
+# before it was set does not see it yet, so fall back to the User-scope value.
+foreach ($name in 'NUGET_PACKAGES', 'NUGET_HTTP_CACHE_PATH', 'NUGET_PLUGINS_CACHE_PATH') {
+    if (-not [Environment]::GetEnvironmentVariable($name)) {
+        $value = [Environment]::GetEnvironmentVariable($name, 'User')
+        if ($value) { [Environment]::SetEnvironmentVariable($name, $value) }
     }
-    & $installer -Version $SdkVersion -InstallDir $DotnetDir -NoPath
-    if ($LASTEXITCODE) { throw "dotnet-install failed ($LASTEXITCODE)" }
+}
+if (-not $env:NUGET_PACKAGES) {
+    Write-Warning 'NUGET_PACKAGES is not set: packages will go to %USERPROFILE%\.nuget\packages.'
+}
+
+# Use the machine-wide SDK: dotnet on PATH, else the default install folder.
+function Find-Dotnet {
+    $cmd = Get-Command dotnet -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($cmd) { return $cmd.Source }
+    $default = Join-Path $env:ProgramFiles 'dotnet\dotnet.exe'
+    if (Test-Path $default) { return $default }
+    throw ".NET SDK not found. Install the .NET 10 SDK ($SdkVersion or later), e.g. 'winget install Microsoft.DotNet.SDK.10', then open a new shell."
+}
+
+# global.json is resolved from the current folder, so call this inside $Root.
+function Assert-Sdk {
+    $version = & $Dotnet --version 2>&1
+    if ($LASTEXITCODE) {
+        throw "No .NET SDK matching global.json ($SdkVersion, rollForward $($Sdk.rollForward)) found for $Dotnet. Installed SDKs:`n$(& $Dotnet --list-sdks | Out-String)Install the .NET 10 SDK, e.g. 'winget install Microsoft.DotNet.SDK.10'."
+    }
+    Write-Host "Using .NET SDK $version ($Dotnet)" -ForegroundColor DarkGray
 }
 
 function Invoke-Dotnet {
@@ -55,14 +65,15 @@ function Invoke-Dotnet {
     if ($LASTEXITCODE) { throw "dotnet $($args -join ' ') failed ($LASTEXITCODE)" }
 }
 
-Install-Sdk
+$Dotnet = Find-Dotnet
 Push-Location $Root
 try {
+    Assert-Sdk
     $App = 'src/ChinoRepoManager/ChinoRepoManager.csproj'
     switch ($Task) {
         'env' {
-            Write-Host "Toolchain environment set for this PowerShell session only if dot-sourced: . ./build.ps1 env"
             & $Dotnet --info | Select-Object -First 12
+            & $Dotnet nuget locals all --list
         }
         'build' {
             Invoke-Dotnet build ChinoRepoManager.slnx -c ($Configuration ? $Configuration : 'Debug')

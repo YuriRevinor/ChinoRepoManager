@@ -8,7 +8,7 @@ Chino Repo Manager 是 Windows x64 桌面工具：在配置的路径下发现多
 
 | 项 | 选型 |
 |---|---|
-| 语言 / 运行时 | C# / .NET 10（SDK 10.0.404，装在 `.tool/dotnet`） |
+| 语言 / 运行时 | C# / .NET 10（本机安装的 SDK，不低于 10.0.404） |
 | 界面 | WPF + WPF-UI 4.3（Fluent 风格）、CommunityToolkit.Mvvm 8.4 |
 | git 访问 | 调用系统 git.exe（不用 LibGit2Sharp） |
 | 配置格式 | YAML（YamlDotNet 16.3）；缓存用 System.Text.Json |
@@ -27,14 +27,14 @@ ChinoRepoManager.Core (net10.0) ── 调用 ──> git.exe（系统安装）
 ChinoRepoManager.Core.Tests (xUnit)
 
 ChinoRepoManager ── 启动 ──> GitExtensions.exe（系统安装）
-build.ps1 ── 管理 ──> .tool/（SDK、NuGet 缓存）
+build.ps1 ── 调用 ──> 本机 .NET SDK、NuGet 缓存（NUGET_PACKAGES）
 ```
 
 ## 模块导航
 
 | 模块 | 职责 | 文档 | 代码路径 |
 |---|---|---|---|
-| build | 工具链安装、构建、测试、发布 | [docs/build.md](docs/build.md) | `build.ps1`、`global.json`、`NuGet.config`、`Directory.Build.props` |
+| build | 查找本机 SDK、构建、测试、发布 | [docs/build.md](docs/build.md) | `build.ps1`、`global.json`、`NuGet.config`、`Directory.Build.props` |
 | core | 配置读写、仓库发现、本地状态、推送判断、远端检查、fetch | [docs/core.md](docs/core.md) | `src/ChinoRepoManager.Core/`、`tests/ChinoRepoManager.Core.Tests/` |
 | ui | 主窗口、分组列表、详情面板、设置、双语、主题、Git Extensions 联动 | [docs/ui.md](docs/ui.md) | `src/ChinoRepoManager/` |
 
@@ -70,4 +70,4 @@ build.ps1 ── 管理 ──> .tool/（SDK、NuGet 缓存）
 - Core 不依赖 WPF，可被测试与其他前端复用。
 - 对被监视的仓库只读；唯一的写操作是用户手动触发的 `git fetch`（只更新远端跟踪分支）。
 - 所有持久化文件位于程序目录：`config.yaml`（用户配置；旧版的 `config.json` 首次启动时自动迁移）、`cache.json`（上次扫描结果）。
-- 构建工具链全部位于 `.tool/`，不入库。
+- 构建使用本机安装的 .NET SDK 和本机 NuGet 缓存，项目内不放工具链。

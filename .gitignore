@@ -1,6 +1,3 @@
-# Local toolchain (installed by build.ps1)
-/.tool/
-
 # Build output
 bin/
 obj/
