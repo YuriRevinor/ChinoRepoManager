@@ -23,7 +23,7 @@
 - `build.ps1` 在项目根目录执行 `dotnet --version` 校验 `global.json`。版本不满足时列出本机已安装的 SDK 并报错退出，不执行自动下载或安装。
 - 若当前终端在环境变量设置前启动而缺少上述三个 `NUGET_*` 变量，`build.ps1` 会从 User 作用域读取并补齐；若仍未配置 `NUGET_PACKAGES`，则发出警告并回退至 `%USERPROFILE%\.nuget\packages`。
 - `NuGet.config` 仅保留 `nuget.org` 作为包源，不设置 `globalPackagesFolder`。
-- `Directory.Build.props` 统一配置 C# 语言版本、可空引用类型、构建版本号（`0.1.0`）以及卫星资源语言（`en`、`zh-Hans`）。
+- `Directory.Build.props` 统一配置 C# 语言版本、可空引用类型、构建版本号（`1.0.0`）以及卫星资源语言（`en`、`zh-Hans`）。
 
 ### 脚本任务
 
