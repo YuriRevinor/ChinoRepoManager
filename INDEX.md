@@ -75,4 +75,4 @@ build.ps1 ── 调用 ──> 本机 .NET SDK、NuGet 缓存（NUGET_PACKAGES�
 - [快速开始](README.md#快速开始)与[管理仓库](docs/guide/repositories.md)
 - [构建与测试](docs/development/build.md)与[提交与发布规范](docs/development/release.md)
 - [项目协作规范](AGENTS.md)与[文档规范](docs/development/docs-style.md)
-- [待办事项](docs/TODO.md)与[历史任务编号对照](docs/task-map.md)
+- [待办事项](docs/TODO.md)

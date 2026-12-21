@@ -1,4 +1,12 @@
-# Chino Repo Manager
+<h1 align="center">Chino Repo Manager</h1>
+
+<p align="center">
+  <img src="src/ChinoRepoManager/Assets/ChinoRepoManager.png" width="128" height="128" alt="Chino Repo Manager">
+</p>
+
+<p align="center">
+  中文 | <a href="README.en.md">English</a>
+</p>
 
 Chino Repo Manager 在 Windows 上集中显示多个 Git 仓库的未提交改动、未推送提交和远程更新。可按标签筛选仓库，在列表或卡片中查看结果。
 
@@ -27,3 +35,7 @@ Chino Repo Manager 在 Windows 上集中显示多个 Git 仓库的未提交改�
 ## 构建
 
 在项目根目录运行 `./build.ps1 publish` 可生成单文件。先查看[输出目录与清理风险](docs/development/build.md#生成部署文件)。维护者可从[项目地图](INDEX.md)和[项目协作规范](AGENTS.md)进入开发文档。
+
+## 许可证
+
+本项目基于 [GNU General Public License v3.0](LICENSE) 发布。
