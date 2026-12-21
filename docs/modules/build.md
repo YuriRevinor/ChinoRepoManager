@@ -51,15 +51,3 @@ ChinoRepoManager.slnx
 ├── src/ChinoRepoManager/               net10.0-windows WPF 程序
 └── tests/ChinoRepoManager.Core.Tests/  xUnit 测试工程
 ```
-
-## 任务索引
-
-以下任务影响构建模块。
-
-| 任务 | 对本模块的影响 |
-| --- | --- |
-| [001-20261204-初始化工具链与构建脚本](../tasks/001-20261204-初始化工具链与构建脚本.md) | 初始化 `.tool` 工具链、解决方案、三个工程与 `build.ps1` |
-| [003-20261204-界面首版](../tasks/003-20261204-界面首版.md) | 首次验证 WPF 界面的单文件发布流程 |
-| [004-20261205-项目改名](../tasks/004-20261205-项目改名.md) | 将解决方案、工程与构建脚本中的项目名由 RepoRadar 更名为 ChinoRepoManager |
-| [005-20261205-配置改用YAML](../tasks/005-20261205-配置改用YAML.md) | 在发布清理阶段增加对 `config.yaml` 的保留逻辑 |
-| [024-20261210-改用本机SDK与NuGet缓存](../tasks/024-20261210-改用本机SDK与NuGet缓存.md) | 移除 `.tool` 便携工具链，改用本机 .NET SDK 与 `<nuget-cache-dir>` 缓存 |

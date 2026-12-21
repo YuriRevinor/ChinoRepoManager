@@ -16,3 +16,6 @@ config.json.bak
 *.broken
 cache.json
 *.tmp
+
+# 本地待办与任务记录
+/.tasks/
