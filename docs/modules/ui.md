@@ -53,7 +53,7 @@
 - **添加仓库**：可通过工具栏、空状态按钮或拖放文件夹触发。文件夹须为有效仓库根目录，否则在横幅列出未加入路径。添加时同步从 `hiddenRepos` 移除；若开启 `tagAddedRepos`（默认开启）且侧栏选中具体标签，则自动附加该标签。添加后调用 `RebuildAsync` 更新列表，仅检查新仓库并选中，刷新或检查进行中禁止添加。
 - **从列表移除**：直接执行且不弹确认框，保留该仓库的独立设置。直接添加的仓库从 `repositories` 删除；扫描发现的仓库加入 `hiddenRepos`，并通过横幅提示可在**设置 → 仓库**恢复。
 - **跳过推送显示**：开启**所有分支不报未推送**后，仓库显示“不报未推送”徽章且不再报告未推送，但仍保留落后计数与“远端有更新”提示。
-- **外部工具定位**：浏览器入口仅接受 HTTP 与 HTTPS 地址，数据来自 `RepoStatus.RemotePages`（规则见[核心库代码结构](core.md#代码结构)），经 `ExternalTools.OpenUrl` 打开。终端优先调用 `wt -d <路径>`，不可用时回退至 `pwsh` 或 `powershell`。Git Extensions 路径按配置值、只读注册表 `HKCU`/`HKLM`（64 位与 32 位）的 `Software\GitExtensions\InstallDir`、默认安装目录 `%ProgramFiles%\GitExtensions` 依次探测，未找到时在详情面板提示配置。
+- **外部工具定位**：浏览器入口仅接受 HTTP 与 HTTPS 地址，数据来自 `RepoStatus.RemotePages`（规则见[核心库代码结构](core.md#代码结构)），经 `ExternalTools.OpenUrl` 打开。打开文件夹时先确认目标目录存在并规范化路径，再以 `UseShellExecute = true`（不固定 Verb）交由 Windows Shell 执行默认目录操作，使 RustyFiles 等第三方默认文件管理器可直接接管，未配置替代工具时回退至系统资源管理器。终端优先调用 `wt -d <路径>`，不可用时回退至 `pwsh` 或 `powershell`。Git Extensions 路径按配置值、只读注册表 `HKCU`/`HKLM`（64 位与 32 位）的 `Software\GitExtensions\InstallDir`、默认安装目录 `%ProgramFiles%\GitExtensions` 依次探测，未找到时在详情面板提示配置。
 
 ### 刷新时机
 
@@ -93,7 +93,7 @@ src/ChinoRepoManager/
 ├── Converters/Converters.cs        值转换器与列表行样式选择器
 ├── Localization/Loc.cs             本地化服务与 {l:T} 标记扩展
 ├── Localization/Strings.cs         zh-CN 与 en-US 双语字符串表
-├── Services/ExternalTools.cs       Git Extensions、资源管理器、终端与浏览器启动服务
+├── Services/ExternalTools.cs       Git Extensions、默认文件管理器、终端与浏览器启动服务
 ├── Services/SingleInstance.cs      按程序目录隔离的单实例互斥与窗口唤起服务
 ├── Services/ThemeService.cs        深浅主题与 Mica 背景管理服务
 ├── Themes/Styles.xaml              颜色资源与控件样式
@@ -137,3 +137,4 @@ src/ChinoRepoManager/
 | [021-20261205-双击行为设置](../tasks/021-20261205-双击行为设置.md) | 支持配置双击或按 Enter 打开文件夹或 Git Extensions |
 | [022-20261205-记住选中的标签](../tasks/022-20261205-记住选中的标签.md) | 支持关闭时保存侧栏选中标签并在下次启动时恢复 |
 | [023-20261208-通用https远端网页](../tasks/023-20261208-通用https远端网页.md) | 远端网页按钮与菜单支持非 GitHub 主机的 HTTP 与 HTTPS 远端 |
+| [025-20261222-系统默认方式打开文件夹](../tasks/025-20261222-系统默认方式打开文件夹.md) | 改用 Windows Shell 默认方式打开文件夹，支持第三方默认文件管理器直接接管 |

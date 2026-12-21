@@ -88,6 +88,7 @@ public static class Strings
         ["BtnOtherRemotes"] = ("其他远端", "Other remotes"),
         ["BtnRemotePages"] = ("远端网页", "Remote pages"),
         ["BadUrl"] = ("无法打开地址：{0}", "Cannot open address: {0}"),
+        ["FolderNotFound"] = ("文件夹不存在：{0}", "Folder not found: {0}"),
         ["MenuCopyPath"] = ("复制路径", "Copy path"),
         ["MenuRemove"] = ("从列表移除", "Remove from list"),
         ["MenuTags"] = ("标签", "Tags"),

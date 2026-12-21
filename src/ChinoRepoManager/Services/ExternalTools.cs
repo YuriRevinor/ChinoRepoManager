@@ -12,7 +12,7 @@ public enum GitExtCommand
     Pull,
 }
 
-/// <summary>Finds and starts Git Extensions, Explorer, a terminal and the browser. Only reads the registry.</summary>
+/// <summary>Finds and starts Git Extensions, the default file manager, a terminal and the browser. Only reads the registry.</summary>
 public static class ExternalTools
 {
     /// <summary>Configured path first, then the Git Extensions installer's registry value, then Program Files.</summary>
@@ -73,8 +73,15 @@ public static class ExternalTools
         return Start(psi);
     }
 
-    public static string? OpenFolder(string path) =>
-        Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { path }, UseShellExecute = false });
+    /// <summary>Opens a folder via the Windows shell so default file manager replacements can handle it directly.</summary>
+    public static string? OpenFolder(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path))
+            return Localization.Loc.F("FolderNotFound", path);
+
+        var fullPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        return Start(new ProcessStartInfo(fullPath) { UseShellExecute = true });
+    }
 
     /// <summary>Opens a web page in the default browser. Only http(s) addresses are passed to the shell.</summary>
     public static string? OpenUrl(string url)
