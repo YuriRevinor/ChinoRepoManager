@@ -361,8 +361,8 @@ public sealed class IntegrationTests : IDisposable
             {
               "language": "en-US",
               "pushScope": "CurrentBranch",
-              "roots": [ { "path": "E:\\code", "tags": [ "work" ] } ],
-              "repos": { "E:\\code\\app": { "tags": [ "work" ], "skipPushCheck": true } },
+              "roots": [ { "path": "D:\\Sample", "tags": [ "work" ] } ],
+              "repos": { "D:\\Sample\\app": { "tags": [ "work" ], "skipPushCheck": true } },
               "ui": { "left": 100, "cardView": true },
               "effectiveParallelism": 16
             }
@@ -374,7 +374,7 @@ public sealed class IntegrationTests : IDisposable
         Assert.Null(error);
         Assert.Equal("en-US", cfg.Language);
         Assert.Equal(PushScope.CurrentBranch, cfg.PushScope);
-        Assert.True(cfg.FindRepo(@"e:\code\APP")!.SkipPushCheck);
+        Assert.True(cfg.FindRepo(@"d:\sample\APP")!.SkipPushCheck);
         Assert.True(cfg.Ui.CardView);
         Assert.False(File.Exists(json));
         Assert.True(File.Exists(json + ".bak"));
@@ -385,7 +385,7 @@ public sealed class IntegrationTests : IDisposable
         Assert.Null(error2);
         Assert.Equal(PushScope.CurrentBranch, again.PushScope);
         Assert.Equal(100, again.Ui.Left);
-        Assert.Equal(@"E:\code", Assert.Single(again.Roots).Path);
+        Assert.Equal(@"D:\Sample", Assert.Single(again.Roots).Path);
         Assert.Equal("work", Assert.Single(again.FindRepo(@"D:\Sample\app")!.Tags));
     }
 

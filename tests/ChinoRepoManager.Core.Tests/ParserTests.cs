@@ -62,7 +62,7 @@ public class ParserTests
     [InlineData(@"E:\Archive\a", true)]
     public void GlobSet_matches_names_and_paths(string path, bool excluded)
     {
-        var g = new GlobSet(["node_modules", @"E:\Data\old", "build/out", "*.tmp", "E:/Backup/*", "# comment"]);
+        var g = new GlobSet(["node_modules", @"E:\Data\old", "build/out", "*.tmp", "E:/Archive/*", "# comment"]);
         Assert.Equal(excluded, g.IsExcluded(path));
     }
 
@@ -90,9 +90,9 @@ public class ParserTests
     [Fact]
     public void Worktree_list_parsing()
     {
-        const string output = "worktree E:/code/app\nHEAD abc\nbranch refs/heads/main\n\n" +
-                              "worktree E:/code/app-feature\nHEAD def\nbranch refs/heads/feature\n\n" +
-                              "worktree E:/code/bare.git\nbare\n\n";
+        const string output = "worktree D:/Sample/app\nHEAD abc\nbranch refs/heads/main\n\n" +
+                              "worktree D:/Sample/app-feature\nHEAD def\nbranch refs/heads/feature\n\n" +
+                              "worktree D:/Sample/bare.git\nbare\n\n";
         var list = RepoDiscovery.ParseWorktreeList(output);
         Assert.Equal(3, list.Count);
         Assert.Equal(@"D:\Sample\app-feature", list[1].Path);
