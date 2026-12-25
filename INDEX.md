@@ -9,7 +9,7 @@ Chino Repo Manager 是 Windows x64 桌面工具：在配置的路径下发现多
 | 语言 / 运行时 | C# / .NET 10（本机安装的 SDK，不低于 10.0.404） |
 | 界面 | WPF + WPF-UI 4.3（Fluent 风格）、CommunityToolkit.Mvvm 8.4 |
 | Git 访问 | 调用系统 git.exe（不用 LibGit2Sharp） |
-| 配置格式 | YAML（YamlDotNet 16.3）；缓存用 System.Text.Json |
+| 配置格式 | YAML（YamlDotNet 18.1）；缓存用 System.Text.Json |
 | 测试 | xUnit 2.9 |
 | 构建 | `build.ps1`；解决方案 `ChinoRepoManager.slnx` |
 
