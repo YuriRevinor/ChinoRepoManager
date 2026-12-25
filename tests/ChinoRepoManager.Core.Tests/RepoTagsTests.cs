@@ -211,6 +211,26 @@ public class RepoTagsTests
     }
 
     [Fact]
+    public void Place_orders_top_level_tags_and_leaves_the_default_order_alone()
+    {
+        var config = Tagged();
+        Assert.True(TagMove.Place(config, ["Solo"], "Home"));
+        Assert.Equal("Work Solo Home", Tops());
+        TagMove.Apply(config, TagMove.Plan(config, "Home/AI", null));
+        Assert.True(TagMove.Place(config, ["AI"], "Work"));
+        Assert.Equal("AI Work Solo Home", Tops());
+        Assert.Equal(["Home/Web"], config.TagTree().Single(t => t.Top.Name == "Home").Children.Select(c => c.Path));
+
+        config.CustomTagOrder = false;
+        Assert.Equal(string.Join(" ", config.Tags.Where(t => t.IsTopLevel).Select(t => t.Name)), Tops());
+        Assert.False(TagMove.Place(config, ["Solo"], "Work"));
+        config.CustomTagOrder = true;
+        Assert.Equal("AI Work Solo Home", Tops());
+
+        string Tops() => string.Join(" ", config.TagTree().Select(t => t.Top.Name));
+    }
+
+    [Fact]
     public void A_moved_tag_lands_between_its_new_siblings()
     {
         var config = Tagged();

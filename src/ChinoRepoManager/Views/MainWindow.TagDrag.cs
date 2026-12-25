@@ -7,8 +7,9 @@ using ChinoRepoManager.ViewModels;
 namespace ChinoRepoManager.Views;
 
 /// <summary>
-/// Dragging a tag in the side bar, to another level or among its second-level siblings. The list stays as it is
-/// meanwhile; a line shows where the tag would go.
+/// Dragging a tag in the side bar. The mouse in the left half of the list makes it a top-level tag, in the right
+/// half a second-level one; the height decides where among them. The list stays as it is meanwhile; a line
+/// shows where the tag would go.
 /// </summary>
 public partial class MainWindow
 {
@@ -51,10 +52,13 @@ public partial class MainWindow
         if (_pitch <= 0 || FirstRowTop() is not { } top) return;
         var at = TranslatePoint(mouse, TagList);
         var inside = at.X > -40 && at.X < TagList.ActualWidth + 40 && at.Y > -40 && at.Y < TagList.ActualHeight + 40;
+        // A click with an unsteady hand must not change the level, whichever half it was in.
+        var moved = Math.Abs(mouse.X - _grab.X) >= 16 || Math.Abs(mouse.Y - _grab.Y) >= _pitch / 2;
         // The middle of the frame, not the mouse, is what the user lines up with the entries.
         var middle = (GhostMove.Y + DragGhost.ActualHeight / 2 + DragLayer.TranslatePoint(default, TagList).Y - top) / _pitch;
-        var row = (int)Math.Floor(middle);
-        _slot = inside ? SlotAt(drag, row, middle - row >= 0.5) : null;
+        _slot = !inside || !moved ? null
+            : at.X < TagList.ActualWidth / 2 ? TopLevelSlot(drag, middle)
+            : SecondLevelSlot(drag, middle);
 
         // Dropping on a tag of the same name merges the two: mark that one.
         ShowDropTarget(_slot is { } s && TagMove.Plan(_vm.Config, drag.Path, s.Parent) is [{ Merges: true, To: var to }, ..]
@@ -63,43 +67,56 @@ public partial class MainWindow
         ShowLine(top);
     }
 
-    /// <param name="row">Index in the list of tags; may be outside of it.</param>
-    private TagSlot? SlotAt(TagDrag drag, int row, bool lowerHalf)
+    /// <summary>The nearest place between two top-level tags, each with its second-level tags.</summary>
+    /// <param name="middle">Height in rows from the top of the list.</param>
+    private TagSlot? TopLevelSlot(TagDrag drag, double middle)
+    {
+        if (!_vm.Config.CustomTagOrder) return DefaultSlot(drag, null);
+        var rows = _vm.TagNav;
+        var index = Enumerable.Range(0, rows.Count).Where(i => rows[i] is { IsTag: true, Level: 0 })
+            .Append(TagsEnd).MinBy(i => Math.Abs(middle - i));
+        // Right before or behind itself nothing would change.
+        var own = rows.IndexOf(drag.Entry);
+        if (drag.Entry.Level == 0 && (index == own || index == own + _dragRows.Count)) return null;
+        return new TagSlot(index, null, index == TagsEnd ? null : rows[index].TagName);
+    }
+
+    /// <summary>The nearest place between two rows, under the top-level tag above it.</summary>
+    private TagSlot? SecondLevelSlot(TagDrag drag, double middle)
     {
         var rows = _vm.TagNav;
-        var over = rows.ElementAtOrDefault(Math.Max(0, row));
-        if (over is not null && _dragRows.Contains(over)) return null;
-        if (over is not { IsTag: true })
-        {
-            // "All" stands for the first top-level tag, everything below the tags for the last one.
-            if (drag.Entry.Level == 0) return null;
-            return over?.Kind == NavKind.AllTags
-                ? new TagSlot(1, null, rows.FirstOrDefault(n => n.IsTag)?.TagName)
-                : new TagSlot(rows.Count(n => n.IsTag) + 1, null, null);
-        }
+        var first = rows.TakeWhile(n => !n.IsTag).Count();
+        // Above the first tag there is none to go under: behind that one, then.
+        var index = Math.Clamp((int)Math.Round(middle), Math.Min(first + 1, TagsEnd), TagsEnd);
+        var own = rows.IndexOf(drag.Entry);
+        if (drag.Entry.Level == 0 && index > own && index <= own + _dragRows.Count) index = own; // not under itself
+        var above = rows.Take(index).LastOrDefault(n => n.IsTag && !_dragRows.Contains(n));
+        if (above is null) return null;
 
-        var parent = TagPath.Top(over.TagName!);
+        var parent = TagPath.Top(above.TagName!);
         if (!_vm.Config.CustomTagOrder) return DefaultSlot(drag, parent);
-        // On a top-level tag: its first second-level tag, or behind the ones folded away.
-        var index = rows.IndexOf(over) + (over.Level == 0 || lowerHalf ? 1 : 0);
-        // Right before or behind itself nothing would change.
-        if (drag.Entry.Level == 1 && TagPath.Comparer.Equals(TagPath.Top(drag.Path), parent) &&
-            index - rows.IndexOf(drag.Entry) is 0 or 1) return null;
+        if (drag.Entry.Level == 1 && TagPath.Comparer.Equals(TagPath.Top(drag.Path), parent) && index - own is 0 or 1) return null;
         var next = rows.Skip(index).FirstOrDefault(n => !_dragRows.Contains(n));
         var before = next is { IsTag: true, Level: 1 } && TagPath.IsAtOrUnder(next.TagName!, parent) ? next.TagName : null;
         return new TagSlot(index, parent, before);
     }
 
+    /// <summary>Index behind the last tag.</summary>
+    private int TagsEnd => _vm.TagNav.IndexOf(_vm.TagNav.LastOrDefault(n => n.IsTag)!) + 1;
+
     /// <summary>With the default order a tag cannot be put anywhere among its siblings; this is where it will be.</summary>
-    private TagSlot? DefaultSlot(TagDrag drag, string parent)
+    private TagSlot? DefaultSlot(TagDrag drag, string? parent)
     {
         if (!TagMove.CanMove(_vm.Config, drag.Path, parent)) return null;
-        var tags = _vm.Config.Tags;
-        var own = tags.FindIndex(t => TagPath.Comparer.Equals(t.Path, drag.Path));
-        var index = _vm.TagNav.TakeWhile(n => !TagPath.Comparer.Equals(n.TagName, parent)).Count() + 1;
-        while (_vm.TagNav.ElementAtOrDefault(index) is { IsTag: true, Level: 1, TagName: { } sibling } &&
-               tags.FindIndex(t => TagPath.Comparer.Equals(t.Path, sibling)) < own) index++;
+        var rows = _vm.TagNav;
+        var own = Defined(drag.Path);
+        var index = parent is null
+            ? Enumerable.Range(0, rows.Count).FirstOrDefault(i => rows[i] is { IsTag: true, Level: 0 } n && Defined(n.TagName!) > own, TagsEnd)
+            : rows.TakeWhile(n => !TagPath.Comparer.Equals(n.TagName, parent)).Count() + 1;
+        while (parent is not null && rows.ElementAtOrDefault(index) is { IsTag: true, Level: 1, TagName: { } sibling } && Defined(sibling) < own) index++;
         return new TagSlot(index, parent, null);
+
+        int Defined(string path) => _vm.Config.Tags.FindIndex(t => TagPath.Comparer.Equals(t.Path, path));
     }
 
     private async Task EndTagDragAsync(TagDrag drag, bool drop)
@@ -140,7 +157,7 @@ public partial class MainWindow
             DropLine.Visibility = Visibility.Collapsed;
             return;
         }
-        var indent = 10 + (_slot.Parent is null ? 0 : ChildIndent);
+        var indent = _slot.Parent is null ? 0 : ChildIndent + 10;
         var corner = TagList.TranslatePoint(new Point(indent, y - DropLine.Height / 2), DragLayer);
         DropLine.Width = Math.Max(0, TagList.ActualWidth - indent);
         LineMove.X = corner.X;

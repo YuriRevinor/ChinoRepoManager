@@ -73,7 +73,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
         foreach (var (top, children) in config.TagTree())
         {
-            var topEdit = AddTagEdit(new TagEdit { Name = top.Name, Color = top.Color, OriginalPath = top.Path, Index = config.Tags.IndexOf(top) });
+            var topEdit = AddTagEdit(new TagEdit { Name = top.Name, Color = top.Color, OriginalPath = top.Path, Index = config.Tags.IndexOf(top), Order = top.Order });
             foreach (var child in children)
                 AddTagEdit(new TagEdit { Name = child.Name, Color = child.Color, OriginalPath = child.Path, Parent = topEdit,
                     Index = config.Tags.IndexOf(child), Order = child.Order, OrderedUnder = topEdit });
@@ -450,7 +450,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _config.Tags = Tags.OrderBy(t => t.Index).Select(t => new TagDefinition
         {
             Name = t.Name.Trim(), Parent = t.Parent?.Name.Trim(), Color = t.Color,
-            Order = t.Parent is not null && t.Parent == t.OrderedUnder ? t.Order : null,
+            Order = t.Parent == t.OrderedUnder ? t.Order : null,
         }).ToList();
         return true;
     }
@@ -499,7 +499,7 @@ public sealed partial class TagEdit : ObservableObject
     /// <summary>Place among the definitions; new tags come last.</summary>
     public int Index { get; init; } = int.MaxValue;
 
-    /// <summary>Custom place among the second-level tags of <see cref="OrderedUnder"/>.</summary>
+    /// <summary>Custom place among the tags under <see cref="OrderedUnder"/> (null: the top-level ones).</summary>
     public int? Order { get; init; }
     public TagEdit? OrderedUnder { get; init; }
 

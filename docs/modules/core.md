@@ -50,7 +50,7 @@
 | `refreshOnStartup` | `true` | 启动时自动执行一次本地刷新 |
 | `tagAddedRepos` | `true` | 从主窗口直接添加仓库时附带侧栏当前选中的标签 |
 | `rememberTagFilter` | `true` | 关闭窗口时保存侧栏选中标签并在启动时恢复 |
-| `customTagOrder` | `true` | 按拖动后的顺序显示二级标签；关闭时按默认顺序显示，并保留自定义顺序 |
+| `customTagOrder` | `true` | 按拖动后的顺序显示标签；关闭时按默认顺序显示，并保留自定义顺序 |
 | `countUntracked`、`countStash` | `true` | 未跟踪文件或 stash 是否计入未提交状态，忽略文件永不计入 |
 | `pushScope` | `AllBranches` | 推送检查范围，可选 `AllBranches` 或 `CurrentBranch` |
 | `remoteCheckIntervalMinutes` | `0` | 定时远端检查间隔（分钟），`0` 表示仅手动触发 |
@@ -66,7 +66,7 @@
 部分复合字段的规则如下：
 
 - **默认排除规则（`excludes`）**：包含 `node_modules`、`.venv`、`venv`、`__pycache__`、`.vs`、`$RECYCLE.BIN` 与 `System Volume Information`。
-- **标签定义（`tags`）**：每项包含 `name`、`color`、`parent`（留空为一级标签）与 `order`（二级标签的自定义位置，未设置时排在已设置的标签之后）。定义的先后即默认顺序。仓库与扫描根以路径引用标签（如 `工作`、`工作/AI`），比较不区分大小写。`repos.*.tags` 与 `roots[].tags` 沿用列表格式，但最多保留一项。加载时自动将名称中的 `/` 替换为 `-`，若上级不存在或上级本身为二级标签则降为一级，并对同路径去重。
+- **标签定义（`tags`）**：每项包含 `name`、`color`、`parent`（留空为一级标签）与 `order`（在同级标签中的自定义位置，未设置时排在已设置的标签之后）。定义的先后即默认顺序。仓库与扫描根以路径引用标签（如 `工作`、`工作/AI`），比较不区分大小写。`repos.*.tags` 与 `roots[].tags` 沿用列表格式，但最多保留一项。加载时自动将名称中的 `/` 替换为 `-`，若上级不存在或上级本身为二级标签则降为一级，并对同路径去重。
 - **有效标签**：依次取仓库的自有标签、父仓库的有效标签和扫描根的默认标签，以第一个存在的为准。父仓库指磁盘上的实际父级，涵盖嵌套仓库、子模块与 worktree。自有标签与父仓库的有效标签相同时会被删除，此后随父仓库变化。父仓库移出列表后，仍在列表中的子仓库会把原先继承的标签存为自有标签。
 - **多标签迁移**：配置版本 `1` 允许多个标签。加载时保留第一个；若它是一级标签且列表中有其二级标签，则改为保留其中第一个二级标签。改写含标签设置的旧文件前，原文件复制为 `config.yaml.multitag.bak`，同名备份已存在时追加序号。备份失败则不写入。
 - **仓库独立设置（`repos`）**：支持配置 `tags`、`pushScope`、`pushRemote`、`branchTargets`、`skipPushCheck`、`ignoredBranches`（列出但不比较、不报告的分支）与 `displayName`（仅在本程序显示的别名）。保存时自动清理空条目。

@@ -52,7 +52,7 @@ public sealed class AppConfig
     public bool RememberTagFilter { get; set; } = true;
 
     /// <summary>
-    /// Second-level tags in the order they were dragged to. Off: in the order of their definitions; the
+    /// Tags of either level in the order they were dragged to. Off: in the order of their definitions; the
     /// dragged order is kept for when it is turned on again.
     /// </summary>
     public bool CustomTagOrder { get; set; } = true;
@@ -172,9 +172,11 @@ public sealed class AppConfig
 
     /// <summary>Top-level tags in their order, each with its second-level tags in their order.</summary>
     public IEnumerable<(TagDefinition Top, IReadOnlyList<TagDefinition> Children)> TagTree() =>
-        Tags.Where(t => t.IsTopLevel).Select(top => (top,
-            (IReadOnlyList<TagDefinition>)Tags.Where(c => TagPath.Comparer.Equals(c.Parent, top.Name))
-                .OrderBy(c => CustomTagOrder ? c.Order ?? int.MaxValue : 0).ToList()));
+        Ordered(null).Select(top => (top, Ordered(top.Name)));
+
+    private IReadOnlyList<TagDefinition> Ordered(string? parent) =>
+        Tags.Where(t => TagPath.Comparer.Equals(t.Parent, parent))
+            .OrderBy(t => CustomTagOrder ? t.Order ?? int.MaxValue : 0).ToList();
 
     public TagDefinition? FindTag(string path) =>
         Tags.FirstOrDefault(t => TagPath.Comparer.Equals(t.Path, path));
@@ -297,7 +299,7 @@ public sealed class TagDefinition
     /// <summary>#RRGGBB</summary>
     public string Color { get; set; } = "#3B82F6";
 
-    /// <summary>Place among the second-level tags of its parent when dragged there; the ones without come last.</summary>
+    /// <summary>Place among the tags of its level (and parent) when dragged there; the ones without come last.</summary>
     public int? Order { get; set; }
 }
 
