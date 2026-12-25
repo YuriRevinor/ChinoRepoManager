@@ -127,6 +127,8 @@ public partial class MainWindow
                 Header = Loc.Get(pinned.Count > 0 ? "MenuOpenOtherRemotes" : "MenuOpenRemotes"),
                 Tag = RemoteItemTag, Icon = GlobeIcon(),
             };
+            sub.Loaded += OnSubMenuLoaded;
+            sub.MouseEnter += OnSubMenuMouseEnter;
             foreach (var page in others) sub.Items.Add(RemoteItem(page.Name, page));
             entries.Add(sub);
         }
@@ -202,6 +204,8 @@ public partial class MainWindow
             }
             var used = targets.Count(i => i.TagNames.Any(n => TagPath.IsAtOrUnder(n, top.Path)));
             var sub = new MenuItem { Header = TagHeader(top.Name, _vm.TagBrush(top.Path), used > 0 ? $"{used}/{targets.Count}" : null) };
+            sub.Loaded += OnSubMenuLoaded;
+            sub.MouseEnter += OnSubMenuMouseEnter;
             sub.Items.Add(TagEntry(top.Path, Loc.F("TagItself", top.Name)));
             sub.Items.Add(new Separator());
             foreach (var child in children) sub.Items.Add(TagEntry(child.Path, child.Name));
@@ -215,6 +219,29 @@ public partial class MainWindow
         };
         create.Click += (_, _) => KeepSelection(list, targets, () => _vm.NewTagFor(targets));
         tagsMenu.Items.Add(create);
+    }
+
+    /// <summary>
+    /// WPF-UI draws an entry with a sub menu without a background, so the mouse only noticed its text and arrow and
+    /// the sub menu did not open from the empty part of the row. The background goes on the template's root, as a
+    /// value set on its border would hide the highlight.
+    /// </summary>
+    private void OnSubMenuLoaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem item && VisualTreeHelper.GetChildrenCount(item) > 0 &&
+            VisualTreeHelper.GetChild(item, 0) is Panel { Background: null } row)
+            row.Background = Brushes.Transparent;
+    }
+
+    /// <summary>
+    /// Opens a sub menu almost at once instead of after the system's menu delay (400 ms by default). The
+    /// short wait lets the mouse cross other entries on its way without opening each of them.
+    /// </summary>
+    private async void OnSubMenuMouseEnter(object sender, MouseEventArgs e)
+    {
+        if (sender is not MenuItem { IsSubmenuOpen: false } item) return;
+        await Task.Delay(80);
+        if (item is { IsMouseOver: true, IsVisible: true, IsEnabled: true }) item.IsSubmenuOpen = true;
     }
 
     /// <summary>

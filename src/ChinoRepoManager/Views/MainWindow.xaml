@@ -62,7 +62,8 @@
                 <MenuItem.Icon><ui:SymbolIcon Symbol="Rename24" /></MenuItem.Icon>
             </MenuItem>
             <!-- filled in OnRepoMenuOpening; the placeholder makes it a sub menu -->
-            <MenuItem Header="{l:T MenuTags}" Tag="TagsMenu">
+            <MenuItem Header="{l:T MenuTags}" Tag="TagsMenu"
+                      Loaded="OnSubMenuLoaded" MouseEnter="OnSubMenuMouseEnter">
                 <MenuItem.Icon><ui:SymbolIcon Symbol="Tag24" /></MenuItem.Icon>
                 <MenuItem IsEnabled="False" />
             </MenuItem>
