@@ -52,6 +52,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _groupByTag = config.Ui.GroupByTag;
         _rememberTagFilter = config.RememberTagFilter;
         _tagAddedRepos = config.TagAddedRepos;
+        _customTagOrder = config.CustomTagOrder;
         _countUntracked = config.CountUntracked;
         _countStash = config.CountStash;
         _pushScope = Scopes.First(s => s.Value == config.PushScope);
@@ -72,9 +73,10 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
         foreach (var (top, children) in config.TagTree())
         {
-            var topEdit = AddTagEdit(new TagEdit { Name = top.Name, Color = top.Color, OriginalPath = top.Path });
+            var topEdit = AddTagEdit(new TagEdit { Name = top.Name, Color = top.Color, OriginalPath = top.Path, Index = config.Tags.IndexOf(top) });
             foreach (var child in children)
-                AddTagEdit(new TagEdit { Name = child.Name, Color = child.Color, OriginalPath = child.Path, Parent = topEdit });
+                AddTagEdit(new TagEdit { Name = child.Name, Color = child.Color, OriginalPath = child.Path, Parent = topEdit,
+                    Index = config.Tags.IndexOf(child), Order = child.Order, OrderedUnder = topEdit });
         }
         foreach (var r in config.Repositories)
             AddedRepos.Add(new AddedRepoEdit { Path = r.Path, Submodules = r.Submodules });
@@ -104,6 +106,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _groupByTag;
     [ObservableProperty] private bool _rememberTagFilter;
     [ObservableProperty] private bool _tagAddedRepos;
+    [ObservableProperty] private bool _customTagOrder;
     [ObservableProperty] private bool _countUntracked;
     [ObservableProperty] private bool _countStash;
     [ObservableProperty] private Option<PushScope> _pushScope;
@@ -434,6 +437,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _config.Ui.GroupByTag = GroupByTag;
         _config.RememberTagFilter = RememberTagFilter;
         _config.TagAddedRepos = TagAddedRepos;
+        _config.CustomTagOrder = CustomTagOrder;
         _config.CountUntracked = CountUntracked;
         _config.CountStash = CountStash;
         _config.PushScope = PushScope.Value;
@@ -442,9 +446,11 @@ public sealed partial class SettingsViewModel : ObservableObject
         _config.Excludes = newExcludes;
         _config.Repositories = newAdded;
         _config.HiddenRepos = newHidden;
-        _config.Tags = Tags.Select(t => new TagDefinition
+        // The window lists them as the side bar does; the definitions keep the default order.
+        _config.Tags = Tags.OrderBy(t => t.Index).Select(t => new TagDefinition
         {
             Name = t.Name.Trim(), Parent = t.Parent?.Name.Trim(), Color = t.Color,
+            Order = t.Parent is not null && t.Parent == t.OrderedUnder ? t.Order : null,
         }).ToList();
         return true;
     }
@@ -489,6 +495,13 @@ public sealed partial class TagEdit : ObservableObject
 
     /// <summary>Path when the window opened; null for a tag added in this session.</summary>
     public string? OriginalPath { get; init; }
+
+    /// <summary>Place among the definitions; new tags come last.</summary>
+    public int Index { get; init; } = int.MaxValue;
+
+    /// <summary>Custom place among the second-level tags of <see cref="OrderedUnder"/>.</summary>
+    public int? Order { get; init; }
+    public TagEdit? OrderedUnder { get; init; }
 
     /// <summary>Set when this tag was merged into another one.</summary>
     public TagEdit? MergedInto { get; set; }

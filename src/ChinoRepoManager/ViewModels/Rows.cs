@@ -83,6 +83,10 @@ public sealed partial class NavEntry(NavKind kind, string? tagName = null) : Obs
     [ObservableProperty]
     private bool _isDropTarget;
 
+    /// <summary>This tag is being dragged, alone or with its top-level tag.</summary>
+    [ObservableProperty]
+    private bool _isDragged;
+
     public bool HasIssues => Issues > 0;
 
     partial void OnIssuesChanged(int value) => OnPropertyChanged(nameof(HasIssues));

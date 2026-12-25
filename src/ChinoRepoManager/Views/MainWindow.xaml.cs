@@ -29,6 +29,7 @@ public partial class MainWindow
         PreviewDragLeave += OnDragLeave;
         PreviewDrop += OnDrop;
         _unfoldTimer.Tick += OnUnfoldTimer;
+        HookDragging();
         Closing += OnClosing;
     }
 

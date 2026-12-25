@@ -284,6 +284,10 @@
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
                             <Setter TargetName="Pill" Property="Visibility" Value="Visible" />
                         </Trigger>
+                        <!-- the tag being dragged; it is drawn at the mouse -->
+                        <DataTrigger Binding="{Binding IsDragged}" Value="True">
+                            <Setter Property="Opacity" Value="0.35" />
+                        </DataTrigger>
                         <!-- something is dragged over a tag it can be dropped on -->
                         <DataTrigger Binding="{Binding IsDropTarget}" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />

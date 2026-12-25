@@ -174,6 +174,51 @@ public class RepoTagsTests
         Assert.Equal("Y/X", config.FindRepo(Lib)!.Tag);
     }
 
+    [Theory]
+    [InlineData("Home/AI", "home/web", "Home/AI Home/Web Home/Zoo", true)]
+    [InlineData("Home/Web", null, "Home/AI Home/Zoo Home/Web", true)]
+    [InlineData("Home/Web", "Home/Zoo", "Home/AI Home/Web Home/Zoo", true)]
+    [InlineData("Home/Zoo", null, "Home/Web Home/AI Home/Zoo", false)]   // already last
+    [InlineData("Home/Web", "Home/AI", "Home/Web Home/AI Home/Zoo", false)]
+    [InlineData("Home/Web", "Home/Web", "Home/Web Home/AI Home/Zoo", false)]
+    public void Place_orders_second_level_tags(string path, string? before, string expected, bool changed)
+    {
+        var config = Tagged();
+        config.Tags.Add(new TagDefinition { Name = "Zoo", Parent = "Home" });
+        Assert.Equal(changed, TagMove.Place(config, [path], before));
+        Assert.Equal(expected, string.Join(" ", config.TagTree().Single(t => t.Top.Name == "Home").Children.Select(c => c.Path)));
+        Assert.Equal(["Work", "Home", "Solo"], config.TagTree().Select(t => t.Top.Name)); // the others stay
+        Assert.Equal("Home/Web", config.FindRepo(Deep)!.Tag);
+    }
+
+    [Fact]
+    public void Turning_the_custom_order_off_brings_the_default_back_and_keeps_the_custom_one()
+    {
+        var config = Tagged();
+        Assert.True(TagMove.Place(config, ["Home/AI"], "Home/Web"));
+        Assert.Equal("Home/AI Home/Web", Children());
+
+        config.CustomTagOrder = false;
+        Assert.Equal("Home/Web Home/AI", Children());
+        Assert.False(TagMove.Place(config, ["Home/AI"], "Home/Web")); // nothing to arrange then
+        TagMove.Apply(config, TagMove.Plan(config, "Solo", "Home"));
+        Assert.Equal("Home/Web Home/AI Home/Solo", Children());
+
+        config.CustomTagOrder = true;
+        Assert.Equal("Home/AI Home/Web Home/Solo", Children()); // the new one behind the arranged ones
+
+        string Children() => string.Join(" ", config.TagTree().Single(t => t.Top.Name == "Home").Children.Select(c => c.Path));
+    }
+
+    [Fact]
+    public void A_moved_tag_lands_between_its_new_siblings()
+    {
+        var config = Tagged();
+        TagMove.Apply(config, TagMove.Plan(config, "Solo", "Home"));
+        Assert.True(TagMove.Place(config, ["Home/Solo"], "Home/AI"));
+        Assert.Equal(["Home/Web", "Home/Solo", "Home/AI"], config.TagTree().Single(t => t.Top.Name == "Home").Children.Select(c => c.Path));
+    }
+
     // ------------------------------------------------------------ several tags → one
 
     [Theory]

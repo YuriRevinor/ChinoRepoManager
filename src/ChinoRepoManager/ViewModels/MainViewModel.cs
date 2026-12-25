@@ -1038,13 +1038,15 @@ public sealed partial class MainViewModel : ObservableObject
     // ================================================================ moving tags
 
     /// <summary>
-    /// Side bar: puts a tag under another top-level tag, or makes it top-level (null). Asks first when second-level
-    /// tags move along or tags would merge.
+    /// Side bar: puts a tag under a top-level tag, or makes it top-level (null), in front of the sibling
+    /// <paramref name="before"/> or behind all of them (null). Under the parent it has, only the order changes.
+    /// Asks first when second-level tags move along or tags would merge. True when something changed.
     /// </summary>
-    public async Task MoveTagAsync(string path, string? newParent)
+    public async Task<bool> MoveTagAsync(string path, string? newParent, string? before)
     {
         var steps = TagMove.Plan(Config, path, newParent);
-        if (steps.Count == 0) return;
+        if (steps.Count == 0 &&
+            (Config.FindTag(path) is not { } tag || !TagPath.Comparer.Equals(tag.Parent, newParent))) return false;
         var merges = steps.Where(s => s.Merges).ToList();
         if (merges.Count > 0 || steps.Count > 1)
         {
@@ -1061,12 +1063,16 @@ public sealed partial class MainViewModel : ObservableObject
                 PrimaryButtonText = Loc.Get(merges.Count > 0 ? "TagMerge" : "TagMoveAction"),
                 CloseButtonText = Loc.Get("Cancel"),
             };
-            if (await box.ShowDialogAsync() != Wpf.Ui.Controls.MessageBoxResult.Primary) return;
+            if (await box.ShowDialogAsync() != Wpf.Ui.Controls.MessageBoxResult.Primary) return false;
         }
 
         var renames = steps.ToDictionary(s => s.From, s => s.To, TagPath.Comparer);
         var selected = SelectedTag is { Kind: NavKind.Tag, TagName: { } name } ? "tag:" + TagPath.Rename(name, renames) : null;
         TagMove.Apply(Config, steps);
+        // A tag that merged into another stays where that one is.
+        var placed = TagMove.Place(
+            Config, steps.Count == 0 ? [path] : steps.Where(s => !s.Merges).Select(s => s.To), before);
+        if (steps.Count == 0 && !placed) return false;
         if (newParent is not null) SetTagFolded(newParent, false); // the moved tag stays in view
         EnsureTagDefinitions();
         SaveConfig();
@@ -1075,6 +1081,7 @@ public sealed partial class MainViewModel : ObservableObject
         BuildNav(selected);
         RebuildRows();
         RefreshDetail();
+        return true;
     }
 
     /// <summary>Shows a folded top-level tag's second-level tags, so something can be dropped on them.</summary>

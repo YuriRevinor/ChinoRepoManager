@@ -36,7 +36,13 @@ Each repository has one tag, either top-level or second-level. Setting a new tag
 
 Drop a repository folder from outside onto a tag to add and tag it in one step.
 
-Drag tags on the left to rearrange levels: drop one on another top-level tag to make it a second-level tag there, or drop a second-level tag on **All** or the empty space below the tags to make it top-level.
+Drag tags on the left to change their level and order; a line in the tag list shows where the tag will go:
+
+- Between second-level tags, to reorder them or move the tag under their top-level tag.
+- Onto a top-level tag, to make it that tag's first second-level tag.
+- For a second-level tag, onto **All** or **Untagged**, to make it top-level.
+
+To restore the default order, turn off **Custom order of second-level tags** under **Settings → Tags**. Your own order is kept and returns when you turn it on again.
 
 Selecting a top-level tag also displays repositories assigned to its second-level tags. By default, directly adding a repository applies the currently selected tag, and the active tag filter is restored on restart. Press F2 to set a display name used only inside this app.
 

@@ -303,6 +303,8 @@
             <TabItem Header="{l:T TabTags}">
                 <DockPanel Margin="4,12,12,12">
                     <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="0,0,0,10" Text="{l:T TagsHint}" />
+                    <ui:ToggleSwitch DockPanel.Dock="Top" Margin="0,0,0,4" IsChecked="{Binding CustomTagOrder}" Content="{l:T CustomTagOrder}" />
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="0,0,0,10" Text="{l:T CustomTagOrderHint}" />
                     <!-- tick tags, then act on all ticked ones at once -->
                     <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
                         <ui:Button Appearance="Primary" Margin="0,0,6,6" Icon="{ui:SymbolIcon Add24}" Content="{l:T AddTagButton}"

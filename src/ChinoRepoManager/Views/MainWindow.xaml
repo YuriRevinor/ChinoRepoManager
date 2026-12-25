@@ -495,5 +495,34 @@
             <TextBlock Text="{Binding SummaryText}" FontSize="12" VerticalAlignment="Center"
                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
         </DockPanel>
+
+        <!-- the tag or repository being dragged, following the mouse; see MainWindow.DragGhost.cs -->
+        <Canvas x:Name="DragLayer" Grid.RowSpan="5" IsHitTestVisible="False">
+            <!-- framed; for a tag it has the size of its side bar entry (NavContainer, NavTemplate) -->
+            <Border x:Name="DragGhost" Visibility="Collapsed" CornerRadius="6"
+                    Background="{DynamicResource ApplicationBackgroundBrush}">
+                <Border.RenderTransform>
+                    <TranslateTransform x:Name="GhostMove" />
+                </Border.RenderTransform>
+                <Border CornerRadius="6" BorderThickness="1" Padding="11,5"
+                        BorderBrush="{DynamicResource ControlStrongStrokeColorDefaultBrush}">
+                    <Border.Background>
+                        <SolidColorBrush Color="{DynamicResource SystemAccentColorPrimary}" Opacity="0.12" />
+                    </Border.Background>
+                    <DockPanel>
+                        <Ellipse x:Name="GhostDot" Width="9" Height="9" Margin="0,1,10,0" VerticalAlignment="Center" />
+                        <TextBlock x:Name="GhostTitle" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    </DockPanel>
+                </Border>
+            </Border>
+            <!-- where a dragged tag would go; on top, as the frame is always near it -->
+            <Border x:Name="DropLine" Visibility="Collapsed" Height="2" CornerRadius="1"
+                    Background="{DynamicResource SystemAccentColorPrimaryBrush}">
+                <Border.RenderTransform>
+                    <TranslateTransform x:Name="LineMove" />
+                </Border.RenderTransform>
+            </Border>
+        </Canvas>
     </Grid>
 </ui:FluentWindow>

@@ -51,6 +51,12 @@ public sealed class AppConfig
     /// <summary>Remember the tag selected in the side bar and select it again at start-up.</summary>
     public bool RememberTagFilter { get; set; } = true;
 
+    /// <summary>
+    /// Second-level tags in the order they were dragged to. Off: in the order of their definitions; the
+    /// dragged order is kept for when it is turned on again.
+    /// </summary>
+    public bool CustomTagOrder { get; set; } = true;
+
     /// <summary>Untracked files count as uncommitted changes (ignored files never do).</summary>
     public bool CountUntracked { get; set; } = true;
 
@@ -167,7 +173,8 @@ public sealed class AppConfig
     /// <summary>Top-level tags in their order, each with its second-level tags in their order.</summary>
     public IEnumerable<(TagDefinition Top, IReadOnlyList<TagDefinition> Children)> TagTree() =>
         Tags.Where(t => t.IsTopLevel).Select(top => (top,
-            (IReadOnlyList<TagDefinition>)Tags.Where(c => TagPath.Comparer.Equals(c.Parent, top.Name)).ToList()));
+            (IReadOnlyList<TagDefinition>)Tags.Where(c => TagPath.Comparer.Equals(c.Parent, top.Name))
+                .OrderBy(c => CustomTagOrder ? c.Order ?? int.MaxValue : 0).ToList()));
 
     public TagDefinition? FindTag(string path) =>
         Tags.FirstOrDefault(t => TagPath.Comparer.Equals(t.Path, path));
@@ -289,6 +296,9 @@ public sealed class TagDefinition
 
     /// <summary>#RRGGBB</summary>
     public string Color { get; set; } = "#3B82F6";
+
+    /// <summary>Place among the second-level tags of its parent when dragged there; the ones without come last.</summary>
+    public int? Order { get; set; }
 }
 
 public sealed class RepoSettings
