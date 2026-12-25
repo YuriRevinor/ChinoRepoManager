@@ -89,7 +89,7 @@ try {
         'publish' {
             $cfg = ($Configuration ? $Configuration : 'Release')
             $out = Join-Path $Root ($SelfContained ? 'dist/ChinoRepoManager-sc' : 'dist/ChinoRepoManager')
-            if (Test-Path $out) { Get-ChildItem $out -Exclude 'config.yaml', 'config.json', 'config.json.bak', 'cache.json' | Remove-Item -Recurse -Force }
+            if (Test-Path $out) { Get-ChildItem $out -Exclude 'config.yaml', 'config.json', 'config.yaml.multitag*.bak', 'config.json.bak', 'cache.json' | Remove-Item -Recurse -Force }
             $publishArgs = @(
                 'publish', $App, '-c', $cfg, '-r', 'win-x64', '-o', $out,
                 '-p:PublishSingleFile=true', '-p:PublishReadyToRun=true',

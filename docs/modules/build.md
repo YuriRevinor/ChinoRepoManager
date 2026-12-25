@@ -39,7 +39,7 @@
 | `clean` | 删除 `src` 与 `tests` 下的 `bin`、`obj` 以及整个 `dist` 目录 |
 | `env` | 输出当前 SDK 信息与 `dotnet nuget locals all --list` |
 
-默认 `publish` 产物为框架依赖型，目标机需安装 .NET 10 Desktop Runtime。发布清理所选输出目录时，会保留已有的 `config.yaml`、`cache.json`、`config.json` 与 `config.json.bak`；`clean` 任务则会删除整个 `dist` 目录，包含其中的配置与缓存文件。
+默认 `publish` 产物为框架依赖型，目标机需安装 .NET 10 Desktop Runtime。发布清理所选输出目录时，会保留已有的 `config.yaml`、`config.yaml.multitag*.bak`、`cache.json`、`config.json` 与 `config.json.bak`；`clean` 任务则会删除整个 `dist` 目录，包含其中的配置与缓存文件。
 
 ### 解决方案结构
 

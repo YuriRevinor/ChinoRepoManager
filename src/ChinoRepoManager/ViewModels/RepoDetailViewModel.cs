@@ -174,23 +174,16 @@ public sealed partial class RepoDetailViewModel : ObservableObject
     [ObservableProperty] private string _newTag = "";
 
     [RelayCommand]
-    private void AddTag()
+    private void SetTag()
     {
-        // "Name" or "Top/Name"; missing definitions (and a missing top-level tag) are created on save.
+        // Replaces the tag it has. "Name" or "Top/Name"; missing definitions (and a missing top-level tag) are created on save.
         if (Owner.CanonicalTagPath(NewTag) is not { } path) return;
-        var tags = Owner.Config.GetOrAddRepo(Path).Tags;
-        if (!tags.Contains(path, TagPath.Comparer)) tags.Add(path);
         NewTag = "";
-        _ = Owner.OnRepoSettingsChangedAsync(Item, reinspect: false);
+        Owner.SetRepoTag([Item], path);
     }
 
     [RelayCommand]
-    private void RemoveTag(string? name)
-    {
-        if (name is null) return;
-        Owner.Config.GetOrAddRepo(Path).Tags.RemoveAll(t => TagPath.Comparer.Equals(t, name));
-        _ = Owner.OnRepoSettingsChangedAsync(Item, reinspect: false);
-    }
+    private void RemoveTag() => Owner.SetRepoTag([Item], null);
 }
 
 /// <summary>One checked branch in the detail panel, with an editable push target.</summary>

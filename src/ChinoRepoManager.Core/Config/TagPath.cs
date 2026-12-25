@@ -43,6 +43,17 @@ public static class TagPath
          path.StartsWith(ancestor, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
+    /// The tag to keep of several: the first one, or when that is a top-level tag, the first of its own
+    /// second-level tags in the list. Null for an empty list.
+    /// </summary>
+    public static string? PickOne(IReadOnlyList<string> paths)
+    {
+        if (paths.Count == 0) return null;
+        var first = paths[0];
+        return paths.FirstOrDefault(p => !Comparer.Equals(p, first) && IsAtOrUnder(p, first)) ?? first;
+    }
+
+    /// <summary>
     /// Follows renamed tags (old path → new path). A path renamed itself takes its new path; otherwise a
     /// second-level path whose parent was renamed moves along with it.
     /// </summary>

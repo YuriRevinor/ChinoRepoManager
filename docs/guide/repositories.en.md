@@ -28,11 +28,21 @@ Right-click a repository and choose **Remove from list** to remove the entry imm
 
 ## Organize tags
 
-Hold Ctrl or Shift to multi-select repositories, then toggle tags from the context menu under **Tags**; changes are saved when the menu closes. Tags inherited from a scan folder must be modified in that scan folder's settings. Enter `Work/AI` in the detail panel to create a two-level tag.
+Each repository has one tag, either top-level or second-level. Setting a new tag replaces the old one.
+
+- **Drag and drop**: Drag a repository onto a tag on the left. After multi-selecting with Ctrl or Shift, drag any of the selected repositories to tag them all. Dropping on **Untagged** clears the repository's own tag.
+- **Context menu**: Click a tag under **Tags** to set it; click the current tag again to clear it.
+- **Detail panel**: Pick an existing tag, or enter `Work/AI` to create a two-level tag.
+
+Drop a repository folder from outside onto a tag to add and tag it in one step.
+
+Drag tags on the left to rearrange levels: drop one on another top-level tag to make it a second-level tag there, or drop a second-level tag on **All** or the empty space below the tags to make it top-level.
 
 Selecting a top-level tag also displays repositories assigned to its second-level tags. By default, directly adding a repository applies the currently selected tag, and the active tag filter is restored on restart. Press F2 to set a display name used only inside this app.
 
-Nested repositories appear under their parent repository by default. Give one tags that differ from its parent's and it is listed separately, with its own filtering and grouping. It returns to its parent once the tags match exactly or its own tags are removed. Submodules and linked worktrees always follow their repository.
+A repository without its own tag uses its parent repository's tag, or the scan folder's default tag if there is none. Changing a parent's tag therefore also changes its nested repositories, submodules, and linked worktrees. Give one a different tag and it stops following; once its tag equals the parent's, its own setting is removed and it follows again.
+
+Nested repositories appear under their parent by default. One whose tag differs is listed separately, with its own filtering and grouping. Submodules and linked worktrees are always listed under their repository.
 
 ## Interpret remote updates
 
@@ -49,4 +59,4 @@ Double-clicking a repository or pressing Enter opens its folder by default; chan
 
 Exit the application before backing up or editing `config.yaml` in the executable directory. The app rewrites this file whenever it saves settings. For fields and defaults, see the [configuration reference (Chinese)](../modules/core.md#配置文件).
 
-If only a legacy `config.json` is present, starting the app automatically generates `config.yaml` and renames the old file to `config.json.bak` (overwriting any existing backup with the same name). If reading the config fails, the app falls back to defaults and attempts to save a copy with the `.broken` suffix. Copy that backup before fixing the original file and restarting.
+If only a legacy `config.json` is present, starting the app automatically generates `config.yaml` and renames the old file to `config.json.bak` (overwriting any existing backup with the same name). If an older configuration contains tag settings, the first start saves the original file as `config.yaml.multitag.bak`. If reading the config fails, the app falls back to defaults and attempts to save a copy with the `.broken` suffix. Copy that backup before fixing the original file and restarting.

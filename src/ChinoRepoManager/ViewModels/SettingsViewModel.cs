@@ -377,6 +377,11 @@ public sealed partial class SettingsViewModel : ObservableObject
             Error = tagError;
             return false;
         }
+        if (Roots.FirstOrDefault(r => SplitTags(r.TagsText).Count > 1) is { } several)
+        {
+            Error = Loc.F("ErrOneDefaultTag", several.Path);
+            return false;
+        }
         Error = null;
 
         var newRoots = Roots
@@ -415,14 +420,9 @@ public sealed partial class SettingsViewModel : ObservableObject
             if (into is not null && Tags.Contains(into)) renames[m.OriginalPath!] = into.NewPath;
         }
         var kept = new HashSet<string>(Tags.Select(t => t.NewPath), TagPath.Comparer);
-        List<string> Rename(IEnumerable<string> list) =>
-            list.Select(t => TagPath.Rename(t, renames)).Distinct(TagPath.Comparer).ToList();
-        foreach (var repo in _config.Repos.Values) repo.Tags = Rename(repo.Tags).Where(kept.Contains).ToList();
-        foreach (var root in newRoots) root.Tags = Rename(root.Tags);
-        _config.Ui.CollapsedTags = Rename(_config.Ui.CollapsedTags);
-        _config.Ui.CollapsedGroups = _config.Ui.CollapsedGroups
-            .Select(k => k.StartsWith("tag:", StringComparison.Ordinal) ? "tag:" + TagPath.Rename(k[4..], renames) : k)
-            .Distinct().ToList();
+        _config.Roots = newRoots;
+        _config.RenameTagRefs(renames);
+        foreach (var repo in _config.Repos.Values) repo.Tags.RemoveAll(t => !kept.Contains(t));
 
         _config.Language = Language.Value;
         _config.Theme = Theme.Value;
@@ -439,7 +439,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         _config.PushScope = PushScope.Value;
         _config.RemoteCheckIntervalMinutes = (int)Math.Max(0, RemoteInterval ?? 0);
         _config.RemoteTimeoutSeconds = (int)Math.Clamp(RemoteTimeout ?? 20, 3, 600);
-        _config.Roots = newRoots;
         _config.Excludes = newExcludes;
         _config.Repositories = newAdded;
         _config.HiddenRepos = newHidden;

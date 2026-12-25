@@ -353,6 +353,57 @@ public sealed class IntegrationTests : IDisposable
     }
 
     [Fact]
+    public void Several_tags_become_one_and_the_old_file_is_kept()
+    {
+        JsonStore.AppDirectory = _tmp;
+        var file = Path.Combine(_tmp, "config.yaml");
+        var backup = file + ".multitag.bak";
+        const string old = """
+            version: 1
+            repos:
+              C:\x:
+                tags: [Work, Work/AI]
+              C:\y:
+                tags: [Home]
+            """;
+        File.WriteAllText(file, old);
+
+        var (config, error) = ConfigStore.LoadConfig();
+        Assert.Null(error);
+        Assert.Equal(1, config.ReducedTagLists);
+        Assert.Equal("Work/AI", config.FindRepo(@"C:\x")!.Tag);
+        Assert.False(File.Exists(backup)); // loading alone writes nothing
+
+        Assert.Equal("config.yaml.multitag.bak", ConfigStore.SaveConfig(config));
+        Assert.Equal(old, File.ReadAllText(backup));
+        Assert.Null(ConfigStore.SaveConfig(config)); // once only
+
+        var again = ConfigStore.LoadConfig().Config;
+        Assert.Equal(0, again.ReducedTagLists);
+        Assert.False(again.NeedsBackup);
+        Assert.Equal(AppConfig.CurrentVersion, again.Version);
+
+        // Several tags typed in by hand later: a second backup, the first one stays.
+        File.WriteAllText(file, old.Replace("version: 1", "version: 2"));
+        Assert.Equal("config.yaml.multitag-2.bak", ConfigStore.SaveConfig(ConfigStore.LoadConfig().Config));
+        Assert.Equal(old, File.ReadAllText(backup));
+    }
+
+    [Fact]
+    public void Nothing_is_written_when_the_backup_fails()
+    {
+        JsonStore.AppDirectory = _tmp;
+        var file = Path.Combine(_tmp, "config.yaml");
+        File.WriteAllText(file, "version: 1\nrepos:\n  C:\\x:\n    tags: [A, B]\n");
+        var config = ConfigStore.LoadConfig().Config;
+        var before = File.ReadAllText(file);
+        using (File.Open(file, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.ThrowsAny<IOException>(() => ConfigStore.SaveConfig(config));
+        Assert.Equal(before, File.ReadAllText(file));
+        Assert.True(config.NeedsBackup); // tried again with the next save
+    }
+
+    [Fact]
     public void Old_json_config_is_migrated_to_yaml()
     {
         JsonStore.AppDirectory = _tmp;

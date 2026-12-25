@@ -289,8 +289,7 @@
                                         <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
                                         <Button Style="{StaticResource FlatButton}" Margin="4,0,0,0" Width="18" Height="18"
                                                 ToolTip="{l:T RemoveTag}"
-                                                Command="{Binding DataContext.RemoveTagCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                CommandParameter="{Binding Name}">
+                                                Command="{Binding DataContext.RemoveTagCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
                                             <ui:SymbolIcon Symbol="Dismiss12" FontSize="10" />
                                         </Button>
                                     </StackPanel>
@@ -304,13 +303,13 @@
                                       ItemsPanel="{StaticResource WrapPanelTemplate}" Focusable="False" />
                     </StackPanel>
                     <DockPanel Margin="0,10,0,0">
-                        <ui:Button DockPanel.Dock="Right" Margin="8,0,0,0" Icon="{ui:SymbolIcon Add24}" Content="{l:T Add}"
-                                   Command="{Binding AddTagCommand}" />
+                        <ui:Button DockPanel.Dock="Right" Margin="8,0,0,0" Icon="{ui:SymbolIcon Tag24}" Content="{l:T SetTag}"
+                                   Command="{Binding SetTagCommand}" />
                         <ComboBox IsEditable="True" ItemsSource="{Binding TagSuggestions}"
                                   Text="{Binding NewTag, UpdateSourceTrigger=PropertyChanged}"
                                   ToolTip="{l:T TagInputHint}">
                             <ComboBox.InputBindings>
-                                <KeyBinding Key="Enter" Command="{Binding AddTagCommand}" />
+                                <KeyBinding Key="Enter" Command="{Binding SetTagCommand}" />
                             </ComboBox.InputBindings>
                         </ComboBox>
                     </DockPanel>

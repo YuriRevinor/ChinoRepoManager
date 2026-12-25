@@ -7,14 +7,9 @@ namespace ChinoRepoManager.Core.Scanning;
 public static class NestedPlacement
 {
     /// <summary>
-    /// Submodules and worktrees always follow their parent. A nested repository does so while it has no tags
-    /// of its own, or when its tags (own and inherited) are exactly the parent's.
+    /// Submodules and worktrees always follow their parent; a nested repository does so unless it has a tag
+    /// of its own that differs from the parent's.
     /// </summary>
-    /// <param name="hasOwnTags">The repository itself was given tags, besides those of its scan root.</param>
-    /// <param name="tags">Own and inherited tags of the repository.</param>
-    /// <param name="parentTags">Own and inherited tags of the repository around it.</param>
-    public static bool FollowsParent(
-        RepoKind kind, bool hasOwnTags, IEnumerable<string> tags, IEnumerable<string> parentTags) =>
-        kind != RepoKind.Nested || !hasOwnTags ||
-        new HashSet<string>(tags, TagPath.Comparer).SetEquals(parentTags);
+    public static bool FollowsParent(RepoKind kind, ResolvedTag tag, string? parentTag) =>
+        kind != RepoKind.Nested || !tag.Own || TagPath.Comparer.Equals(tag.Tag, parentTag);
 }

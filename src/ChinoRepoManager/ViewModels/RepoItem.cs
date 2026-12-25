@@ -94,10 +94,9 @@ public sealed partial class RepoItem : ObservableObject
     public string? OperationText { get; private set; }
     public IReadOnlyList<Chip> ChangeChips { get; private set; } = [];
     public IReadOnlyList<Chip> PushChips { get; private set; } = [];
+    /// <summary>The repository's tag as a list of at most one.</summary>
     public IReadOnlyList<TagChip> Tags { get; private set; } = [];
-    public bool HasOwnTags => Tags.Any(t => !t.Inherited);
-
-    /// <summary>Paths of the repository's own and inherited tags.</summary>
+    /// <summary>Path of the repository's tag, own or inherited; empty when it has none.</summary>
     public IReadOnlySet<string> TagNames { get; private set; } = new HashSet<string>();
 
     /// <summary>
@@ -144,14 +143,10 @@ public sealed partial class RepoItem : ObservableObject
         var settings = cfg.FindRepo(Path);
         DisplayName = settings?.DisplayName;
 
-        // tags: own + inherited from the scan root
-        var tags = new List<TagChip>();
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var t in settings?.Tags ?? [])
-            if (names.Add(t)) tags.Add(new TagChip(t, Owner.TagBrush(t), false));
-        foreach (var t in Owner.RootTags(Entry.RootPath))
-            if (names.Add(t)) tags.Add(new TagChip(t, Owner.TagBrush(t), true));
-        Tags = tags;
+        // one tag: its own, or the one of its parent or scan root
+        var tag = Owner.TagOf(Path);
+        Tags = tag.Tag is { } t ? [new TagChip(t, Owner.TagBrush(t), !tag.Own)] : [];
+        var names = new HashSet<string>(Tags.Select(c => c.Name), TagPath.Comparer);
         TagNames = names;
         var hits = new HashSet<string>(names, TagPath.Comparer);
         foreach (var n in names)

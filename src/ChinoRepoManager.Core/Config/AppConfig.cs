@@ -20,7 +20,8 @@ public enum RepoOpenAction
 /// <summary>Everything the user can configure. Stored as config.yaml next to the exe.</summary>
 public sealed class AppConfig
 {
-    public const int CurrentVersion = 1;
+    /// <summary>1: repositories and scan roots could have several tags. 2: at most one.</summary>
+    public const int CurrentVersion = 2;
 
     public int Version { get; set; } = CurrentVersion;
 
@@ -97,6 +98,14 @@ public sealed class AppConfig
     public int EffectiveParallelism =>
         MaxParallelism > 0 ? MaxParallelism : Math.Clamp(Environment.ProcessorCount, 2, 16);
 
+    /// <summary>How many repositories and scan roots lost tags because only one is allowed (set by Normalize).</summary>
+    [YamlIgnore, JsonIgnore]
+    public int ReducedTagLists { get; private set; }
+
+    /// <summary>The file on disk holds tag settings this version rewrites; it is copied before the next save.</summary>
+    [YamlIgnore, JsonIgnore]
+    public bool NeedsBackup { get; set; }
+
     public RepoSettings? FindRepo(string path) =>
         Repos.TryGetValue(PathUtil.Normalize(path), out var s) ? s : null;
 
@@ -147,6 +156,10 @@ public sealed class AppConfig
             .Where(p => p.Length > 0)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
+        if (ReducedTagLists > 0 ||
+            (Version < 2 && (Repos.Values.Any(r => r.Tag is not null) || Roots.Any(r => r.Tag is not null))))
+            NeedsBackup = true;
+        Version = Math.Max(Version, CurrentVersion);
         if (RemoteTimeoutSeconds <= 0) RemoteTimeoutSeconds = 20;
         if (MaxParallelism < 0) MaxParallelism = 0;
     }
@@ -182,13 +195,34 @@ public sealed class AppConfig
         return list.DistinctBy(t => t.Path, TagPath.Comparer).ToList();
     }
 
-    /// <summary>Trims tag paths of a repository or root; paths that cannot be read are kept as they are.</summary>
-    private static List<string> NormalizeTagRefs(List<string>? refs) =>
-        (refs ?? [])
+    /// <summary>
+    /// Trims the tag path of a repository or root and keeps only one of several; a path that cannot be read
+    /// is kept as it is.
+    /// </summary>
+    private List<string> NormalizeTagRefs(List<string>? refs)
+    {
+        var tags = (refs ?? [])
             .Where(t => !string.IsNullOrWhiteSpace(t))
             .Select(t => TagPath.Normalize(t) ?? t.Trim())
             .Distinct(TagPath.Comparer)
             .ToList();
+        if (tags.Count < 2) return tags;
+        ReducedTagLists++;
+        return [TagPath.PickOne(tags)!];
+    }
+
+    /// <summary>Follows renamed tags (old path → new path) in repositories, scan roots and the saved list state.</summary>
+    public void RenameTagRefs(IReadOnlyDictionary<string, string> renames)
+    {
+        List<string> Rename(IEnumerable<string> list) =>
+            list.Select(t => TagPath.Rename(t, renames)).Distinct(TagPath.Comparer).ToList();
+        foreach (var repo in Repos.Values) repo.Tags = Rename(repo.Tags);
+        foreach (var root in Roots) root.Tags = Rename(root.Tags);
+        Ui.CollapsedTags = Rename(Ui.CollapsedTags);
+        Ui.CollapsedGroups = Ui.CollapsedGroups
+            .Select(k => k.StartsWith("tag:", StringComparison.Ordinal) ? "tag:" + TagPath.Rename(k[4..], renames) : k)
+            .Distinct().ToList();
+    }
 
     public AddedRepo? FindAdded(string path) =>
         Repositories.FirstOrDefault(r => PathUtil.Same(r.Path, path));
@@ -226,8 +260,16 @@ public sealed class ScanRoot
     /// <summary>Maximum folder depth below the root when recursive; 0 = unlimited.</summary>
     public int MaxDepth { get; set; } = 6;
 
-    /// <summary>Tags given to every repository found under this root.</summary>
+    /// <summary>The default tag as stored: a list of at most one.</summary>
     public List<string> Tags { get; set; } = [];
+
+    /// <summary>Tag of the repositories found under this root that have no other one.</summary>
+    [YamlIgnore, JsonIgnore]
+    public string? Tag
+    {
+        get => Tags.FirstOrDefault();
+        set => Tags = value is null ? [] : [value];
+    }
 }
 
 public sealed class TagDefinition
@@ -251,7 +293,16 @@ public sealed class TagDefinition
 
 public sealed class RepoSettings
 {
+    /// <summary>The repository's own tag as stored: a list of at most one.</summary>
     public List<string> Tags { get; set; } = [];
+
+    /// <summary>The repository's own tag; null = the one of its parent or scan root (see <see cref="RepoTags"/>).</summary>
+    [YamlIgnore, JsonIgnore]
+    public string? Tag
+    {
+        get => Tags.FirstOrDefault();
+        set => Tags = value is null ? [] : [value];
+    }
 
     /// <summary>null = use the global setting.</summary>
     public PushScope? PushScope { get; set; }

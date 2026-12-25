@@ -86,8 +86,9 @@ public class TagTests
         cfg.Normalize();
 
         Assert.All(cfg.Tags, t => Assert.True(t.IsTopLevel));
-        Assert.Equal(["Work/AI", "Home"], cfg.Roots[0].Tags);
-        Assert.Equal(["Work", "a/b/c"], cfg.FindRepo(@"C:\src\x")!.Tags);
+        Assert.Equal(["Work/AI"], cfg.Roots[0].Tags); // only one tag is kept
+        Assert.Equal(["Work"], cfg.FindRepo(@"C:\src\x")!.Tags);
+        Assert.Equal(2, cfg.ReducedTagLists);
     }
 
     [Fact]

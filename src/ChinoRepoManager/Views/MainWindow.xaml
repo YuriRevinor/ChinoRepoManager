@@ -311,7 +311,9 @@
                 <TextBlock Grid.Row="1" Margin="10,14,0,4" Text="{l:T NavTags}" FontSize="11" FontWeight="SemiBold"
                            Foreground="{DynamicResource TextFillColorTertiaryBrush}" Background="Transparent"
                            ContextMenu="{StaticResource TagNavMenu}" ContextMenuOpening="OnTagNavMenuOpening" />
-                <ListBox Grid.Row="2" ItemsSource="{Binding TagNav}" SelectedItem="{Binding SelectedTag}"
+                <ListBox x:Name="TagList" Grid.Row="2" ItemsSource="{Binding TagNav}" SelectedItem="{Binding SelectedTag}"
+                         PreviewMouseLeftButtonDown="OnTagMouseDown" PreviewMouseMove="OnDragSourceMouseMove"
+                         PreviewMouseLeftButtonUp="OnTagMouseUp"
                          ContextMenuOpening="OnTagNavMenuOpening"
                          ItemTemplate="{StaticResource NavTemplate}" ItemContainerStyle="{StaticResource NavContainer}"
                          Background="Transparent" BorderThickness="0"
@@ -361,7 +363,9 @@
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                              Visibility="{Binding CardView, Converter={StaticResource VisibleIfNot}}"
                              ContextMenuOpening="OnRepoMenuOpening"
-                             MouseDoubleClick="OnListDoubleClick" KeyDown="OnListKeyDown" />
+                             MouseDoubleClick="OnListDoubleClick" KeyDown="OnListKeyDown"
+                             PreviewMouseLeftButtonDown="OnListMouseDown" PreviewMouseMove="OnDragSourceMouseMove"
+                             PreviewMouseLeftButtonUp="OnListMouseUp" />
 
                     <!-- card view: same rows and selection as the list -->
                     <ListBox Grid.Row="0" Grid.RowSpan="2" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" SelectionMode="Extended"
@@ -371,7 +375,9 @@
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                              Visibility="{Binding CardView, Converter={StaticResource VisibleIf}}"
                              ContextMenuOpening="OnRepoMenuOpening"
-                             MouseDoubleClick="OnListDoubleClick" KeyDown="OnListKeyDown">
+                             MouseDoubleClick="OnListDoubleClick" KeyDown="OnListKeyDown"
+                             PreviewMouseLeftButtonDown="OnListMouseDown" PreviewMouseMove="OnDragSourceMouseMove"
+                             PreviewMouseLeftButtonUp="OnListMouseUp">
                         <ListBox.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <!-- WPF-UI scroll bars overlay the content; the right margin keeps cards clear of it -->

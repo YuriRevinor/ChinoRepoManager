@@ -27,7 +27,7 @@
 默认使用 Release。两种模式均生成 `ChinoRepoManager.exe`。目标机已有 .NET 10 Desktop Runtime 时选第一条，否则选第二条。
 
 > [!WARNING]
-> 发布前备份输出目录。脚本清理所选目录时仅显式保留 `config.yaml`、`config.json`、`config.json.bak` 和 `cache.json`。请将其他文件（包括 `.broken` 副本）移出该目录。
+> 发布前备份输出目录。脚本清理所选目录时仅显式保留 `config.yaml`、`config.yaml.multitag*.bak`、`config.json`、`config.json.bak` 和 `cache.json`。请将其他文件（包括 `.broken` 副本）移出该目录。
 
 ```powershell
 ./build.ps1 publish                 # dist/ChinoRepoManager/

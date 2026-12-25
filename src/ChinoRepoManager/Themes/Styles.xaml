@@ -270,7 +270,8 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ListBoxItem">
                     <Grid>
-                        <Border x:Name="Bd" Background="Transparent" CornerRadius="6" Padding="10,7" />
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="6" Padding="10,7"
+                                BorderThickness="1.5" BorderBrush="Transparent" />
                         <Border x:Name="Pill" Width="3" Height="16" CornerRadius="1.5" HorizontalAlignment="Left"
                                 Background="{DynamicResource SystemAccentColorPrimaryBrush}" Visibility="Collapsed" />
                         <ContentPresenter Margin="10,7" />
@@ -283,6 +284,11 @@
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
                             <Setter TargetName="Pill" Property="Visibility" Value="Visible" />
                         </Trigger>
+                        <!-- something is dragged over a tag it can be dropped on -->
+                        <DataTrigger Binding="{Binding IsDropTarget}" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                        </DataTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>

@@ -22,6 +22,8 @@ public static class ConfigStore
         .IgnoreUnmatchedProperties()
         .Build();
 
+    private const string BackupName = "config.yaml.multitag.bak";
+
     public static string ConfigPath => Path.Combine(JsonStore.AppDirectory, "config.yaml");
     public static string LegacyConfigPath => Path.Combine(JsonStore.AppDirectory, "config.json");
 
@@ -71,8 +73,24 @@ public static class ConfigStore
         }
     }
 
-    public static void SaveConfig(AppConfig config)
+    /// <summary>
+    /// Writes config.yaml. When the file on disk still has tag settings this version drops, it is copied
+    /// first; if that fails nothing is written.
+    /// </summary>
+    /// <returns>Name of the backup made, or null.</returns>
+    public static string? SaveConfig(AppConfig config)
     {
+        string? backup = null;
+        if (config.NeedsBackup && File.Exists(ConfigPath))
+        {
+            // Never over an earlier backup, which may be the only copy of the original tags.
+            var name = BackupName;
+            for (var n = 2; File.Exists(Path.Combine(JsonStore.AppDirectory, name)); n++) name = $"config.yaml.multitag-{n}.bak";
+            File.Copy(ConfigPath, Path.Combine(JsonStore.AppDirectory, name));
+            backup = name;
+        }
+        config.NeedsBackup = false;
+
         // Drop per-repo entries that hold nothing, so the file stays readable.
         foreach (var key in config.Repos.Where(kv => kv.Value.IsEmpty).Select(kv => kv.Key).ToList())
             config.Repos.Remove(key);
@@ -80,5 +98,6 @@ public static class ConfigStore
         var tmp = path + ".tmp";
         File.WriteAllText(tmp, Serialize(config), new System.Text.UTF8Encoding(false));
         File.Move(tmp, path, overwrite: true);
+        return backup;
     }
 }

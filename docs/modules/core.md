@@ -13,8 +13,10 @@
 | 文件 | 职责 |
 | --- | --- |
 | `Config/AppConfig.cs` | 定义 `AppConfig`、`ScanRoot`、`TagDefinition`、`RepoSettings` 与 `UiState` 模型 |
-| `Config/TagPath.cs` | 解析、规范化与比较两级标签路径 |
-| `Config/ConfigStore.cs` | 使用 YamlDotNet 读写 `config.yaml`，处理旧版 `config.json` 自动迁移 |
+| `Config/TagPath.cs` | 解析、规范化与比较两级标签路径，从多个标签中选出保留的一个 |
+| `Config/RepoTags.cs` | 计算仓库的有效标签，删除与父仓库重复的标签设置 |
+| `Config/TagMove.cs` | 规划并执行侧栏的标签层级移动、平铺与合并 |
+| `Config/ConfigStore.cs` | 使用 YamlDotNet 读写 `config.yaml`，处理旧版 `config.json` 自动迁移与多标签配置备份 |
 | `Config/JsonStore.cs` | 提供程序目录 `AppDirectory`，原子读写 `cache.json` |
 | `PathUtil.cs` | 规范化路径（完整路径、反斜杠、去除末尾分隔符、大写盘符）并比较 |
 | `Git/GitInstall.cs` | 按优先级探测本机 `git.exe` 路径 |
@@ -63,7 +65,9 @@
 部分复合字段的规则如下：
 
 - **默认排除规则（`excludes`）**：包含 `node_modules`、`.venv`、`venv`、`__pycache__`、`.vs`、`$RECYCLE.BIN` 与 `System Volume Information`。
-- **标签定义（`tags`）**：每项包含 `name`、`color` 与 `parent`（留空为一级标签）。仓库与扫描根以路径引用标签（如 `工作`、`工作/AI`），比较不区分大小写。加载时自动将名称中的 `/` 替换为 `-`，若上级不存在或上级本身为二级标签则降为一级，并对同路径去重。
+- **标签定义（`tags`）**：每项包含 `name`、`color` 与 `parent`（留空为一级标签）。仓库与扫描根以路径引用标签（如 `工作`、`工作/AI`），比较不区分大小写。`repos.*.tags` 与 `roots[].tags` 沿用列表格式，但最多保留一项。加载时自动将名称中的 `/` 替换为 `-`，若上级不存在或上级本身为二级标签则降为一级，并对同路径去重。
+- **有效标签**：依次取仓库的自有标签、父仓库的有效标签和扫描根的默认标签，以第一个存在的为准。父仓库指磁盘上的实际父级，涵盖嵌套仓库、子模块与 worktree。自有标签与父仓库的有效标签相同时会被删除，此后随父仓库变化。父仓库移出列表后，仍在列表中的子仓库会把原先继承的标签存为自有标签。
+- **多标签迁移**：配置版本 `1` 允许多个标签。加载时保留第一个；若它是一级标签且列表中有其二级标签，则改为保留其中第一个二级标签。改写含标签设置的旧文件前，原文件复制为 `config.yaml.multitag.bak`，同名备份已存在时追加序号。备份失败则不写入。
 - **仓库独立设置（`repos`）**：支持配置 `tags`、`pushScope`、`pushRemote`、`branchTargets`、`skipPushCheck`、`ignoredBranches`（列出但不比较、不报告的分支）与 `displayName`（仅在本程序显示的别名）。保存时自动清理空条目。
 - **界面状态（`ui`）**：默认窗口尺寸为 `1440 × 860`，详情面板宽 `380`，默认按标签分组并采用列表视图；同时记录窗口位置、最大化状态、卡片视图开关（`cardView`）、侧栏折叠的一级标签（`collapsedTags`）以及侧栏选中标签（`selectedTag`，取值为 `AllTags`、`Untagged` 或 `tag:<路径>`）。
 
@@ -87,7 +91,7 @@
 直接添加的仓库（`repositories`）与已移除清单（`hiddenRepos`）遵循以下规则：
 
 - 直接添加的路径必须指向有效仓库根目录，否则记录错误 `Repository not found: <路径>`。该清单不受排除规则影响，不搜索嵌套仓库；开启 `submodules` 时按 `.gitmodules` 逐层加入已检出的子模块，linked worktree 正常挂载。
-- 同时被扫描根发现的仓库仍归属对应扫描根并继承其标签；仅通过直接添加收录的条目 `RootPath` 为空，`RepoEntry.Added` 标记其来源。
+- 同时被扫描根发现的仓库仍归属对应扫描根，并可使用其默认标签；仅通过直接添加收录的条目 `RootPath` 为空，`RepoEntry.Added` 标记其来源。
 - 路径等于或位于 `hiddenRepos` 之下的扫描结果（含对应路径的 worktree）均被过滤，直接添加清单中的仓库不受此过滤影响。
 - 界面增删仓库时调用 `RebuildAsync(config, current)`，直接基于当前已扫描条目重新应用 `repositories` 与 `hiddenRepos`、重建父子层级并挂载 worktree，无需重新遍历磁盘，结果与完整扫描一致。
 

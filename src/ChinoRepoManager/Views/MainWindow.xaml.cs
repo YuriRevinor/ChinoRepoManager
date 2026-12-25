@@ -26,21 +26,10 @@ public partial class MainWindow
         // Preview events, so the search box does not take dropped folders as text.
         PreviewDragOver += OnDragOver;
         PreviewDragEnter += OnDragOver;
+        PreviewDragLeave += OnDragLeave;
         PreviewDrop += OnDrop;
+        _unfoldTimer.Tick += OnUnfoldTimer;
         Closing += OnClosing;
-    }
-
-    private void OnDragOver(object sender, DragEventArgs e)
-    {
-        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) && _vm.IsIdle ? DragDropEffects.Link : DragDropEffects.None;
-        e.Handled = true;
-    }
-
-    private async void OnDrop(object sender, DragEventArgs e)
-    {
-        e.Handled = true;
-        if (e.Data.GetData(DataFormats.FileDrop) is not string[] paths || paths.Length == 0) return;
-        await _vm.AddReposAsync(paths);
     }
 
     private void RestoreLayout()
@@ -172,22 +161,13 @@ public partial class MainWindow
         IReadOnlyList<RepoItem> targets = selected.Contains(clicked) ? selected : [clicked];
         tagsMenu.Header = targets.Count > 1 ? Loc.F("MenuTagsMany", targets.Count) : Loc.Get("MenuTags");
 
-        // Ticking a tag keeps the menu open, so the changes are collected and saved together when it closes:
-        // saving rebuilds the list, which would take the menu's owner away under it.
-        var pending = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
-        _flushTags = () =>
-        {
-            if (pending.Count == 0) return;
-            var changes = new Dictionary<string, bool>(pending, StringComparer.OrdinalIgnoreCase);
-            pending.Clear();
-            KeepSelection(list, targets, () => _vm.SetRepoTags(targets, changes));
-        };
-        menu.Closed -= OnRepoMenuClosed;
-        menu.Closed += OnRepoMenuClosed;
+        // Saving rebuilds the list, which takes the menu's owner away: wait until the menu is gone.
+        void Apply(string? tag) =>
+            Dispatcher.BeginInvoke(() => KeepSelection(list, targets, () => _vm.SetRepoTag(targets, tag)));
 
         tagsMenu.Items.Clear();
-        // One tick-able entry for a tag path; a top-level tag with second-level tags opens a sub menu instead,
-        // whose first entry is the top-level tag itself.
+        // One entry for a tag path, which replaces the tag the repositories have; a top-level tag with
+        // second-level tags opens a sub menu instead, whose first entry is the top-level tag itself.
         MenuItem TagEntry(string path, string text)
         {
             var chips = targets
@@ -200,25 +180,16 @@ public partial class MainWindow
                 Header = TagHeader(text, brush, have > 0 && have < targets.Count ? $"{have}/{targets.Count}" : null),
                 IsCheckable = true,
                 IsChecked = have == targets.Count,
-                StaysOpenOnClick = true,
             };
-            if (chips.All(c => c is { Inherited: true }))
+            if (have == targets.Count && chips.All(c => c is { Inherited: true }))
             {
-                // Comes from the scan root: shown, but changed only in the settings.
+                // Comes from the parent repository or the scan root: only another tag changes anything.
                 entry.IsEnabled = false;
                 entry.ToolTip = Loc.Get("TagInheritedTip");
                 ToolTipService.SetShowOnDisabled(entry, true);
             }
-            entry.Click += (_, _) =>
-            {
-                // Same rule as before: tagged everywhere -> take it off all of them, otherwise put it on all of them.
-                var all = pending.TryGetValue(path, out var add) ? add : have == targets.Count;
-                var next = !all;
-                if (next == (have == targets.Count) && (have == 0 || have == targets.Count)) pending.Remove(path);
-                else pending[path] = next;
-                entry.IsChecked = next;
-                entry.Header = TagHeader(text, brush, null);
-            };
+            // Clicking the tag all of them have takes it off.
+            entry.Click += (_, _) => Apply(have == targets.Count ? null : path);
             return entry;
         }
 
@@ -242,11 +213,7 @@ public partial class MainWindow
             Header = Loc.Get("MenuNewTag"),
             Icon = new Wpf.Ui.Controls.SymbolIcon { Symbol = Wpf.Ui.Controls.SymbolRegular.TagMultiple24 },
         };
-        create.Click += (_, _) =>
-        {
-            _flushTags?.Invoke();
-            KeepSelection(list, targets, () => _vm.NewTagFor(targets));
-        };
+        create.Click += (_, _) => KeepSelection(list, targets, () => _vm.NewTagFor(targets));
         tagsMenu.Items.Add(create);
     }
 
@@ -279,16 +246,6 @@ public partial class MainWindow
         {
             item.Visibility = Visibility.Collapsed;
         }
-    }
-
-    /// <summary>Saves the tag changes made in the repository menu that just closed.</summary>
-    private Action? _flushTags;
-
-    private void OnRepoMenuClosed(object sender, RoutedEventArgs e)
-    {
-        var flush = _flushTags;
-        _flushTags = null;
-        flush?.Invoke();
     }
 
     /// <summary>Runs a change that rebuilds the list, then selects the same repositories again.</summary>

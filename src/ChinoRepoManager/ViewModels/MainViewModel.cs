@@ -25,7 +25,8 @@ public sealed partial class MainViewModel : ObservableObject
     private Dictionary<string, RepoItem> _items = new(StringComparer.OrdinalIgnoreCase);
     private List<RepoItem> _top = [];
     private Dictionary<string, Brush> _tagBrushes = new(StringComparer.OrdinalIgnoreCase);
-    private Dictionary<string, List<string>> _rootTags = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, string> _rootTags = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, ResolvedTag> _repoTags = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, TagGroup> _groups = new(StringComparer.OrdinalIgnoreCase);
     private CancellationTokenSource? _cts;
     private GitRunner? _git;
@@ -107,6 +108,7 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Shows the cached result at once, then refreshes if the user wants that.</summary>
     public void Start()
     {
+        SaveReducedTags();
         CreateGit();
         GitExtensionsExe = ExternalTools.LocateGitExtensions(Config.GitExtensionsPath);
         LoadCache();
@@ -116,6 +118,24 @@ public sealed partial class MainViewModel : ObservableObject
         UpdateRemoteTimer();
         if (Config.RefreshOnStartup && (Config.Roots.Count > 0 || Config.Repositories.Count > 0) && _git is not null)
             _ = RefreshAsync();
+    }
+
+    /// <summary>Only one tag per repository is allowed: saves the reduced settings (keeping a copy) and says so.</summary>
+    private void SaveReducedTags()
+    {
+        if (!Config.NeedsBackup && Config.ReducedTagLists == 0) return;
+        string? backup;
+        try
+        {
+            backup = ConfigStore.SaveConfig(Config);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ShowBanner(InfoBarSeverity.Error, Loc.F("ConfigSaveFailed", ex.Message));
+            return;
+        }
+        if (Config.ReducedTagLists > 0)
+            ShowBanner(InfoBarSeverity.Informational, Loc.F("TagsReduced", Config.ReducedTagLists, backup ?? "config.json.bak"));
     }
 
     private void CreateGit()
@@ -179,8 +199,8 @@ public sealed partial class MainViewModel : ObservableObject
     public Brush TagBrush(string path) =>
         _tagBrushes.TryGetValue(path, out var b) ? b : Palette.Neutral;
 
-    public IReadOnlyList<string> RootTags(string rootPath) =>
-        _rootTags.TryGetValue(rootPath, out var t) ? t : [];
+    /// <summary>The tag a repository is shown with, worked out by <see cref="BuildTree"/>.</summary>
+    public ResolvedTag TagOf(string path) => _repoTags.GetValueOrDefault(path);
 
     /// <summary>
     /// Every tag used anywhere gets a definition (colour), a second-level one together with its top-level
@@ -199,14 +219,14 @@ public sealed partial class MainViewModel : ObservableObject
         _tagBrushes = Config.Tags
             .DistinctBy(t => t.Path, TagPath.Comparer)
             .ToDictionary(t => t.Path, t => Palette.Make(t.Color), TagPath.Comparer);
-        _rootTags = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        _rootTags = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var root in Config.Roots)
         {
+            if (root.Tag is not { } tag) continue;
             string key;
             try { key = PathUtil.Normalize(Environment.ExpandEnvironmentVariables(root.Path)); }
             catch (Exception ex) when (ex is ArgumentException or NotSupportedException) { continue; }
-            if (!_rootTags.TryGetValue(key, out var list)) _rootTags[key] = list = [];
-            list.AddRange(root.Tags.Where(t => !string.IsNullOrWhiteSpace(t) && !list.Contains(t)));
+            _rootTags.TryAdd(key, tag);
         }
     }
 
@@ -473,7 +493,11 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     /// <summary>Puts repository folders on the added list and shows them at once, without scanning.</summary>
-    public async Task AddReposAsync(IEnumerable<string> folders)
+    /// <param name="target">
+    /// The tag or "untagged" entry the folders were dropped on, which decides their tag; null when they were
+    /// added in another way.
+    /// </param>
+    public async Task AddReposAsync(IEnumerable<string> folders, NavEntry? target = null)
     {
         if (IsBusy)
         {
@@ -482,7 +506,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
         var rejected = new List<string>();
         string? last = null;
-        // The tag the side bar shows, so the new repository stays in view.
+        // Otherwise the tag the side bar shows, so the new repository stays in view.
         var tag = Config.TagAddedRepos && SelectedTag is { Kind: NavKind.Tag, TagName: { } selected } ? selected : null;
         foreach (var folder in folders)
         {
@@ -494,11 +518,10 @@ public sealed partial class MainViewModel : ObservableObject
             var path = PathUtil.Normalize(folder);
             Config.HiddenRepos.RemoveAll(h => PathUtil.Same(h, path));
             if (Config.FindAdded(path) is null) Config.Repositories.Add(new AddedRepo { Path = path });
-            if (tag is not null)
-            {
-                var tags = Config.GetOrAddRepo(path).Tags;
-                if (!tags.Contains(tag, StringComparer.OrdinalIgnoreCase)) tags.Add(tag);
-            }
+            if (target is not null)
+                Config.GetOrAddRepo(path).Tag = target.TagName; // null on "untagged"
+            else if (tag is not null && !(_items.ContainsKey(path) && Config.FindRepo(path)?.Tag is not null))
+                Config.GetOrAddRepo(path).Tag = tag; // one already listed keeps the tag it was given
             last = path;
         }
         if (rejected.Count > 0) ShowBanner(InfoBarSeverity.Warning, Loc.F("NotRepoRoot", string.Join("\n", rejected)));
@@ -636,6 +659,7 @@ public sealed partial class MainViewModel : ObservableObject
     private void Reconcile(List<RepoEntry> entries)
     {
         var next = new Dictionary<string, RepoItem>(StringComparer.OrdinalIgnoreCase);
+        var fresh = new Dictionary<string, RepoEntry>(StringComparer.OrdinalIgnoreCase);
         var collapsed = new HashSet<string>(Config.Ui.Collapsed, StringComparer.OrdinalIgnoreCase);
         var wasLoading = _loading;
         _loading = true;
@@ -643,24 +667,31 @@ public sealed partial class MainViewModel : ObservableObject
         {
             if (next.ContainsKey(e.Path)) continue;
             var item = _items.TryGetValue(e.Path, out var existing) ? existing : new RepoItem(this, e);
-            item.UpdateEntry(e);
             item.IsExpanded = !collapsed.Contains(e.Path);
             next[e.Path] = item;
+            fresh[e.Path] = e;
         }
+        var kept = RepoTags.KeepWithoutParent(
+            Config, _items.Values.Select(i => i.Entry).ToList(), _repoTags, fresh.Values,
+            root => _rootTags.GetValueOrDefault(root));
+        foreach (var (path, item) in next) item.UpdateEntry(fresh[path]);
         _items = next;
         _loading = wasLoading;
+        if (kept) SaveConfig();
 
         if (SelectedItem is not null && !_items.ContainsKey(SelectedItem.Path)) SelectedItem = null;
         BuildTree();
     }
 
     /// <summary>
-    /// Puts every item under its parent, except nested repositories whose tags set them apart, and recomputes
-    /// all items. Needed whenever the list or any tags change.
+    /// Works out the tags, puts every item under its parent, except nested repositories whose tag sets them
+    /// apart, and recomputes all items. Needed whenever the list or any tags change.
     /// </summary>
     private void BuildTree()
     {
-        RecomputeAll(); // the tags decide where nested repositories go
+        var entries = _items.Values.Select(i => i.Entry).ToList();
+        _repoTags = RepoTags.Resolve(Config, entries, root => _rootTags.GetValueOrDefault(root));
+        if (RepoTags.RemoveRepeated(Config, entries, _repoTags)) SaveConfig();
         foreach (var item in _items.Values)
         {
             item.Parent = null;
@@ -669,7 +700,7 @@ public sealed partial class MainViewModel : ObservableObject
         foreach (var item in _items.Values)
         {
             if (item.Entry.ParentPath is { } p && _items.TryGetValue(p, out var parent) && parent != item &&
-                NestedPlacement.FollowsParent(item.Entry.Kind, item.HasOwnTags, item.TagNames, parent.TagNames))
+                NestedPlacement.FollowsParent(item.Entry.Kind, TagOf(item.Path), TagOf(parent.Path).Tag))
             {
                 item.Parent = parent;
                 parent.Children.Add(item);
@@ -984,27 +1015,73 @@ public sealed partial class MainViewModel : ObservableObject
     public void NewTagFor(IReadOnlyList<RepoItem> items)
     {
         if (items.Count == 0 || AskNewTag() is not { } name) return;
-        foreach (var item in items) Config.GetOrAddRepo(item.Path).Tags.Add(name);
         _groups.Clear();
-        _ = OnRepoSettingsChangedAsync(items[0], reinspect: false);
+        SetRepoTag(items, name);
     }
 
-    /// <summary>Applies tag changes to the repositories together: true puts the tag on all of them, false takes it off all.</summary>
-    public void SetRepoTags(IReadOnlyList<RepoItem> items, IReadOnlyDictionary<string, bool> changes)
+    /// <summary>
+    /// Gives the repositories this tag instead of the one they have; null takes their own tag away. Everything
+    /// below them without a different tag follows (see <see cref="RepoTags"/>).
+    /// </summary>
+    public void SetRepoTag(IReadOnlyList<RepoItem> items, string? tag)
     {
-        if (items.Count == 0 || changes.Count == 0) return;
+        var changed = false;
         foreach (var item in items)
         {
-            var tags = Config.GetOrAddRepo(item.Path).Tags;
-            foreach (var (name, add) in changes)
-            {
-                if (!add)
-                    tags.RemoveAll(t => string.Equals(t, name, StringComparison.OrdinalIgnoreCase));
-                else if (!tags.Contains(name, StringComparer.OrdinalIgnoreCase))
-                    tags.Add(name);
-            }
+            if (!_items.ContainsKey(item.Path) || Config.FindRepo(item.Path)?.Tag == tag) continue;
+            Config.GetOrAddRepo(item.Path).Tag = tag;
+            changed = true;
         }
-        _ = OnRepoSettingsChangedAsync(items[0], reinspect: false);
+        if (changed) _ = OnRepoSettingsChangedAsync(items[0], reinspect: false);
+    }
+
+    // ================================================================ moving tags
+
+    /// <summary>
+    /// Side bar: puts a tag under another top-level tag, or makes it top-level (null). Asks first when second-level
+    /// tags move along or tags would merge.
+    /// </summary>
+    public async Task MoveTagAsync(string path, string? newParent)
+    {
+        var steps = TagMove.Plan(Config, path, newParent);
+        if (steps.Count == 0) return;
+        var merges = steps.Where(s => s.Merges).ToList();
+        if (merges.Count > 0 || steps.Count > 1)
+        {
+            static string Line(TagMoveStep s) => $"{TagText.Label(s.From)} → {TagText.Label(s.To)}";
+            var text = new List<string>();
+            if (steps.Count > 1) text.Add(Loc.F("TagMoveMessage", string.Join("\n", steps.Select(Line))));
+            if (merges.Count > 0) text.Add(Loc.F("TagMergeMessage", string.Join("\n", merges.Select(Line))));
+            var box = new Wpf.Ui.Controls.MessageBox
+            {
+                Owner = Application.Current.MainWindow,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Title = Loc.Get(merges.Count > 0 ? "TagMergeTitle" : "TagMoveTitle"),
+                Content = string.Join("\n\n", text),
+                PrimaryButtonText = Loc.Get(merges.Count > 0 ? "TagMerge" : "TagMoveAction"),
+                CloseButtonText = Loc.Get("Cancel"),
+            };
+            if (await box.ShowDialogAsync() != Wpf.Ui.Controls.MessageBoxResult.Primary) return;
+        }
+
+        var renames = steps.ToDictionary(s => s.From, s => s.To, TagPath.Comparer);
+        var selected = SelectedTag is { Kind: NavKind.Tag, TagName: { } name } ? "tag:" + TagPath.Rename(name, renames) : null;
+        TagMove.Apply(Config, steps);
+        if (newParent is not null) SetTagFolded(newParent, false); // the moved tag stays in view
+        EnsureTagDefinitions();
+        SaveConfig();
+        _groups.Clear();
+        BuildTree();
+        BuildNav(selected);
+        RebuildRows();
+        RefreshDetail();
+    }
+
+    /// <summary>Shows a folded top-level tag's second-level tags, so something can be dropped on them.</summary>
+    public void UnfoldTag(string top)
+    {
+        SetTagFolded(top, false);
+        BuildNav();
     }
 
     // ================================================================ detail, summary, banner

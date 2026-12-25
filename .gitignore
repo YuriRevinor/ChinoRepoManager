@@ -13,6 +13,7 @@ TestResults/
 config.yaml
 config.json
 config.json.bak
+config.yaml.multitag*.bak
 *.broken
 cache.json
 *.tmp
