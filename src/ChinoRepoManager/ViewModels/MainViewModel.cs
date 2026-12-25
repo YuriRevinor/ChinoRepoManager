@@ -249,9 +249,10 @@ public sealed partial class MainViewModel : ObservableObject
         }
         else
         {
-            RecomputeAll();
+            BuildTree();
             BuildNav();
             RebuildRows();
+            RefreshDetail(); // shows the tags, and a name that depends on the tree
         }
     }
 
@@ -643,20 +644,38 @@ public sealed partial class MainViewModel : ObservableObject
             if (next.ContainsKey(e.Path)) continue;
             var item = _items.TryGetValue(e.Path, out var existing) ? existing : new RepoItem(this, e);
             item.UpdateEntry(e);
-            item.Parent = null;
-            item.Children.Clear();
             item.IsExpanded = !collapsed.Contains(e.Path);
             next[e.Path] = item;
         }
-        foreach (var item in next.Values)
+        _items = next;
+        _loading = wasLoading;
+
+        if (SelectedItem is not null && !_items.ContainsKey(SelectedItem.Path)) SelectedItem = null;
+        BuildTree();
+    }
+
+    /// <summary>
+    /// Puts every item under its parent, except nested repositories whose tags set them apart, and recomputes
+    /// all items. Needed whenever the list or any tags change.
+    /// </summary>
+    private void BuildTree()
+    {
+        RecomputeAll(); // the tags decide where nested repositories go
+        foreach (var item in _items.Values)
         {
-            if (item.Entry.ParentPath is { } p && next.TryGetValue(p, out var parent) && parent != item)
+            item.Parent = null;
+            item.Children.Clear();
+        }
+        foreach (var item in _items.Values)
+        {
+            if (item.Entry.ParentPath is { } p && _items.TryGetValue(p, out var parent) && parent != item &&
+                NestedPlacement.FollowsParent(item.Entry.Kind, item.HasOwnTags, item.TagNames, parent.TagNames))
             {
                 item.Parent = parent;
                 parent.Children.Add(item);
             }
         }
-        foreach (var item in next.Values)
+        foreach (var item in _items.Values)
         {
             item.Children.Sort((a, b) =>
             {
@@ -664,16 +683,12 @@ public sealed partial class MainViewModel : ObservableObject
                 return k != 0 ? k : string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
             });
         }
-        _top = next.Values.Where(i => i.Parent is null)
+        _top = _items.Values.Where(i => i.Parent is null)
             .OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase)
             .ThenBy(i => i.Path, StringComparer.OrdinalIgnoreCase)
             .ToList();
         foreach (var t in _top) SetLevel(t, 0);
-        _items = next;
-        _loading = wasLoading;
-
-        if (SelectedItem is not null && !_items.ContainsKey(SelectedItem.Path)) SelectedItem = null;
-        RecomputeAll();
+        RecomputeAll(); // names and child issues depend on the tree
 
         static void SetLevel(RepoItem item, int level)
         {
@@ -1048,7 +1063,7 @@ public sealed partial class MainViewModel : ObservableObject
         GitExtensionsExe = ExternalTools.LocateGitExtensions(Config.GitExtensionsPath);
         UpdateRemoteTimer();
         _groups.Clear();
-        RecomputeAll();
+        BuildTree();
         BuildNav();
         RebuildRows();
         RefreshDetail();

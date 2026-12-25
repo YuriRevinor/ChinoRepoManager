@@ -95,6 +95,8 @@ public sealed partial class RepoItem : ObservableObject
     public IReadOnlyList<Chip> ChangeChips { get; private set; } = [];
     public IReadOnlyList<Chip> PushChips { get; private set; } = [];
     public IReadOnlyList<TagChip> Tags { get; private set; } = [];
+    public bool HasOwnTags => Tags.Any(t => !t.Inherited);
+
     /// <summary>Paths of the repository's own and inherited tags.</summary>
     public IReadOnlySet<string> TagNames { get; private set; } = new HashSet<string>();
 

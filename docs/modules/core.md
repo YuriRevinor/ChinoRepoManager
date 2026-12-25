@@ -25,6 +25,7 @@
 | `Model/RepoModels.cs` | 定义 `RepoEntry`、`RepoStatus`、`BranchStatus` 及相关枚举 |
 | `Model/ScanCache.cs` | 定义 `cache.json` 的缓存结构 |
 | `Scanning/GlobSet.cs` | 编译并匹配排除规则的 glob 模式 |
+| `Scanning/NestedPlacement.cs` | 按标签判断嵌套仓库跟随父仓库还是独立显示 |
 | `Scanning/RepoDiscovery.cs` | 执行仓库发现、工作树挂载与内存列表重建 |
 | `Scanning/RepoInspector.cs` | 执行本地状态检查、远端检查与手动获取 |
 

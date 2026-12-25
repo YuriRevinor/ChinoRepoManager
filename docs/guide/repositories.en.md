@@ -32,6 +32,8 @@ Hold Ctrl or Shift to multi-select repositories, then toggle tags from the conte
 
 Selecting a top-level tag also displays repositories assigned to its second-level tags. By default, directly adding a repository applies the currently selected tag, and the active tag filter is restored on restart. Press F2 to set a display name used only inside this app.
 
+Nested repositories appear under their parent repository by default. Give one tags that differ from its parent's and it is listed separately, with its own filtering and grouping. It returns to its parent once the tags match exactly or its own tags are removed. Submodules and linked worktrees always follow their repository.
+
 ## Interpret remote updates
 
 Press F5 to rediscover repositories and refresh local status. **Check remotes** compares commit hashes only and runs manually by default. **Remote updates** can come from local remote-tracking branches or the latest remote check; when a branch has diverged, inspect the ahead and behind counts in the detail panel.
