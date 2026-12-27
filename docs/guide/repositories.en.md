@@ -54,6 +54,8 @@ Selecting a top-level tag also displays repositories assigned to its second-leve
 
 A repository without its own tag uses its parent repository's tag, or the scan folder's default tag if there is none. Changing a parent's tag therefore also changes its nested repositories, submodules, and linked worktrees. Give one a different tag and it stops following; once its tag equals the parent's, its own setting is removed and it follows again.
 
+Click a parent repository's folder icon to show or fold what is below it; a filled icon means it is folded.
+
 Nested repositories appear under their parent by default. One whose tag differs is listed separately, with its own filtering and grouping. Submodules and the worktrees being shown are always listed under their repository.
 
 ## Interpret remote updates

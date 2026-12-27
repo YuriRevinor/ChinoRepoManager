@@ -61,6 +61,7 @@ public static class Strings
         ["MenuNewChildTag"] = ("在“{0}”下新建二级标签…", "New tag under \"{0}\"…"),
         ["MenuFoldTag"] = ("收起二级标签", "Fold second-level tags"),
         ["MenuUnfoldTag"] = ("展开二级标签", "Show second-level tags"),
+        ["TipFoldRepo"] = ("点击图标展开/收起子项", "Click the icon to show or fold what is below"),
         ["TipFoldTag"] = ("点击展开/收起二级标签", "Click to show or fold the second-level tags"),
         ["TagItself"] = ("{0}（一级标签本身）", "{0} (the tag itself)"),
         ["TagParent"] = ("上级", "Parent"),

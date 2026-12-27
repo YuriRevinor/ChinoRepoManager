@@ -33,7 +33,12 @@ public sealed partial class RepoItem : ObservableObject
     [ObservableProperty]
     private bool _isBusy;
 
-    partial void OnIsExpandedChanged(bool value) => Owner.OnItemExpandedChanged(this);
+    partial void OnIsExpandedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(KindIcon));
+        OnPropertyChanged(nameof(IsFolded));
+        Owner.OnItemExpandedChanged(this);
+    }
 
     // ------------------------------------------------------------ identity
 
@@ -76,8 +81,11 @@ public sealed partial class RepoItem : ObservableObject
         RepoKind.Submodule => SymbolRegular.Cube24,
         RepoKind.Worktree => SymbolRegular.BranchFork24,
         RepoKind.Nested => SymbolRegular.FolderLink24,
-        _ => SymbolRegular.Folder24,
+        _ => HasChildren && IsExpanded ? SymbolRegular.FolderOpen24 : SymbolRegular.Folder24,
     };
+
+    /// <summary>Has children that are folded away: the icon is filled.</summary>
+    public bool IsFolded => HasChildren && !IsExpanded;
 
     // ------------------------------------------------------------ derived state (rebuilt by Recompute)
 

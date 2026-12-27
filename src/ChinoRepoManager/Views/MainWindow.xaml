@@ -121,16 +121,14 @@
                 <!-- name / path -->
                 <DockPanel Grid.Column="1" Margin="8,0,8,0" LastChildFill="True">
                     <Rectangle DockPanel.Dock="Left" Width="{Binding Item.IndentWidth}" />
-                    <Grid DockPanel.Dock="Left" Width="22" VerticalAlignment="Center">
-                        <Button Style="{StaticResource FlatButton}" Width="20" Height="20"
-                                Visibility="{Binding Item.HasChildren, Converter={StaticResource VisibleIf}}"
-                                Command="{Binding Item.Owner.ToggleExpandCommand}" CommandParameter="{Binding Item}">
-                            <ui:SymbolIcon x:Name="Expander" Symbol="ChevronDown20" FontSize="13"
-                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                        </Button>
-                    </Grid>
-                    <ui:SymbolIcon DockPanel.Dock="Left" Symbol="{Binding Item.KindIcon}" FontSize="18" Margin="0,0,8,0"
-                                   VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <!-- the kind icon folds and unfolds what is below the repository -->
+                    <Button DockPanel.Dock="Left" Style="{StaticResource FlatButton}" Width="26" Height="26" Margin="-4,0,4,0"
+                            VerticalAlignment="Center" HorizontalContentAlignment="Center"
+                            IsHitTestVisible="{Binding Item.HasChildren}" ToolTip="{l:T TipFoldRepo}"
+                            Command="{Binding Item.Owner.ToggleExpandCommand}" CommandParameter="{Binding Item}">
+                        <ui:SymbolIcon Symbol="{Binding Item.KindIcon}" Filled="{Binding Item.IsFolded}" FontSize="18"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    </Button>
                     <ui:ProgressRing DockPanel.Dock="Right" IsIndeterminate="True" Width="14" Height="14" Margin="6,0,0,0"
                                      Visibility="{Binding Item.IsBusy, Converter={StaticResource VisibleIf}}" />
                     <StackPanel VerticalAlignment="Center" Margin="0,5">
@@ -166,11 +164,6 @@
                 <ItemsControl Grid.Column="4" Style="{StaticResource ChipList}" ItemsSource="{Binding Item.PushChips}" Margin="0,0,8,0" />
 
             </Grid>
-            <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding Item.IsExpanded}" Value="False">
-                    <Setter TargetName="Expander" Property="Symbol" Value="ChevronRight20" />
-                </DataTrigger>
-            </DataTemplate.Triggers>
         </DataTemplate>
 
         <!-- Side bar entry -->
@@ -398,16 +391,14 @@
                                     <StackPanel Grid.Column="1" Margin="10,10,12,12">
                                         <!-- name line -->
                                         <DockPanel LastChildFill="True">
-                                            <Grid DockPanel.Dock="Left" Width="22" VerticalAlignment="Center"
-                                                  Visibility="{Binding Item.HasChildren, Converter={StaticResource VisibleIf}}">
-                                                <Button Style="{StaticResource FlatButton}" Width="20" Height="20"
-                                                        Command="{Binding Item.Owner.ToggleExpandCommand}" CommandParameter="{Binding Item}">
-                                                    <ui:SymbolIcon x:Name="Expander" Symbol="ChevronDown20" FontSize="13"
-                                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                                </Button>
-                                            </Grid>
-                                            <ui:SymbolIcon DockPanel.Dock="Left" Symbol="{Binding Item.KindIcon}" FontSize="18" Margin="0,0,8,0"
-                                                           VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            <!-- the kind icon folds and unfolds what is below the repository -->
+                                            <Button DockPanel.Dock="Left" Style="{StaticResource FlatButton}" Width="26" Height="26" Margin="-4,0,4,0"
+                                                    VerticalAlignment="Center" HorizontalContentAlignment="Center"
+                                                    IsHitTestVisible="{Binding Item.HasChildren}" ToolTip="{l:T TipFoldRepo}"
+                                                    Command="{Binding Item.Owner.ToggleExpandCommand}" CommandParameter="{Binding Item}">
+                                                <ui:SymbolIcon Symbol="{Binding Item.KindIcon}" Filled="{Binding Item.IsFolded}" FontSize="18"
+                                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            </Button>
                                             <ui:ProgressRing DockPanel.Dock="Right" IsIndeterminate="True" Width="14" Height="14" Margin="6,0,0,0"
                                                              Visibility="{Binding Item.IsBusy, Converter={StaticResource VisibleIf}}" />
                                             <Border DockPanel.Dock="Right" Margin="6,1,0,0" Padding="5,0,5,1" CornerRadius="3" VerticalAlignment="Center"
@@ -442,11 +433,6 @@
                                                       ItemsPanel="{StaticResource WrapPanelTemplate}" Focusable="False" />
                                     </StackPanel>
                                 </Grid>
-                                <DataTemplate.Triggers>
-                                    <DataTrigger Binding="{Binding Item.IsExpanded}" Value="False">
-                                        <Setter TargetName="Expander" Property="Symbol" Value="ChevronRight20" />
-                                    </DataTrigger>
-                                </DataTemplate.Triggers>
                             </DataTemplate>
                         </ListBox.Resources>
                     </ListBox>
