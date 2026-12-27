@@ -2,7 +2,9 @@
 
 本文件记录 Chino Repo Manager 各正式版本的用户可见变化。版本号遵循[语义化版本 2.0.0](https://semver.org/lang/zh-CN/)。
 
-## 未发布
+## 1.1.1 - 2026-12-27
+
+worktree 改为默认不显示，可按仓库开启。
 
 ### 新功能
 
