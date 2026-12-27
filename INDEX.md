@@ -55,7 +55,7 @@ build.ps1 ── 调用 ──> 本机 .NET SDK、NuGet 缓存（NUGET_PACKAGES�
 | 排除规则（Excludes，黑名单） | glob 模式，命中的文件夹整枝跳过 |
 | 工作树 / 仓库条目（RepoEntry） | 发现到的一个工作目录，类型为 Repository、Nested、Submodule、Worktree 之一 |
 | 嵌套仓库（Nested） | 位于另一个仓库内部、但不是子模块的独立仓库 |
-| linked worktree | `git worktree add` 创建的附加工作树，显示在主仓库下 |
+| linked worktree | `git worktree add` 创建的附加工作树，按仓库设置决定是否显示在主仓库下，默认不显示 |
 | 推送目标（Push target） | 判断“是否已推送”时比对的 `remote/branch`，按固定优先级确定，可在 Chino Repo Manager 中按仓库/分支覆盖 |
 | 未发布（Unpublished） | 推送目标分支在本地不存在（从未推送或未 fetch） |
 | 远端检查 | 用 `git ls-remote` 只读比对远端分支的提交号，不下载内容 |

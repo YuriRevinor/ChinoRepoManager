@@ -151,7 +151,8 @@ public sealed partial class MainViewModel : ObservableObject
         {
             var cache = JsonStore.Load<ScanCache>(JsonStore.CachePath);
             if (cache is null) return;
-            Reconcile(cache.Repos);
+            // The cache may be older than the worktree setting.
+            Reconcile(cache.Repos.Where(e => RepoDiscovery.IsShown(Config, e)).ToList());
             var statuses = new Dictionary<string, RepoStatus>(cache.Statuses, StringComparer.OrdinalIgnoreCase);
             foreach (var item in _items.Values)
                 item.SetStatus(statuses.GetValueOrDefault(item.Path));
@@ -552,7 +553,21 @@ public sealed partial class MainViewModel : ObservableObject
         if (hide) ShowBanner(InfoBarSeverity.Informational, Loc.F("RepoHidden", PathUtil.Name(path)));
     }
 
-    /// <summary>Applies the added and hidden lists to the current list without walking the disk.</summary>
+    /// <summary>Lists or leaves out the linked worktrees of one repository.</summary>
+    public async Task SetShowWorktreesAsync(RepoItem item, bool show)
+    {
+        if (IsBusy)
+        {
+            ShowBanner(InfoBarSeverity.Warning, Loc.Get("BusyTryLater"));
+            RefreshDetail(); // puts the switch back
+            return;
+        }
+        Config.GetOrAddRepo(item.Path).ShowWorktrees = show;
+        SaveConfig();
+        await RebuildListAsync();
+    }
+
+    /// <summary>Applies the added, hidden and worktree settings to the current list without walking the disk.</summary>
     private async Task RebuildListAsync()
     {
         if (_git is null) CreateGit();

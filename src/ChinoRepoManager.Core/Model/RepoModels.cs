@@ -26,6 +26,9 @@ public sealed class RepoEntry
     /// <summary>On the list of repositories added one by one.</summary>
     public bool Added { get; set; }
 
+    /// <summary>Its linked worktrees, listed or not; ones removed from the list are left out.</summary>
+    public int WorktreeCount { get; set; }
+
     public override string ToString() => $"{Kind} {Path}";
 }
 

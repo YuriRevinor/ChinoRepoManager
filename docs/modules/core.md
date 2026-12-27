@@ -69,7 +69,7 @@
 - **标签定义（`tags`）**：每项包含 `name`、`color`、`parent`（留空为一级标签）与 `order`（在同级标签中的自定义位置，未设置时排在已设置的标签之后）。定义的先后即默认顺序。仓库与扫描根以路径引用标签（如 `工作`、`工作/AI`），比较不区分大小写。`repos.*.tags` 与 `roots[].tags` 沿用列表格式，但最多保留一项。加载时自动将名称中的 `/` 替换为 `-`，若上级不存在或上级本身为二级标签则降为一级，并对同路径去重。
 - **有效标签**：依次取仓库的自有标签、父仓库的有效标签和扫描根的默认标签，以第一个存在的为准。父仓库指磁盘上的实际父级，涵盖嵌套仓库、子模块与 worktree。自有标签与父仓库的有效标签相同时会被删除，此后随父仓库变化。父仓库移出列表后，仍在列表中的子仓库会把原先继承的标签存为自有标签。
 - **多标签迁移**：配置版本 `1` 允许多个标签。加载时保留第一个；若它是一级标签且列表中有其二级标签，则改为保留其中第一个二级标签。改写含标签设置的旧文件前，原文件复制为 `config.yaml.multitag.bak`，同名备份已存在时追加序号。备份失败则不写入。
-- **仓库独立设置（`repos`）**：支持配置 `tags`、`pushScope`、`pushRemote`、`branchTargets`、`skipPushCheck`、`ignoredBranches`（列出但不比较、不报告的分支）与 `displayName`（仅在本程序显示的别名）。保存时自动清理空条目。
+- **仓库独立设置（`repos`）**：支持配置 `tags`、`pushScope`、`pushRemote`、`branchTargets`、`skipPushCheck`、`ignoredBranches`（列出但不比较、不报告的分支）、`showWorktrees`（列出该仓库的 linked worktree，默认 `false`）与 `displayName`（仅在本程序显示的别名）。保存时自动清理空条目。
 - **界面状态（`ui`）**：默认窗口尺寸为 `1440 × 860`，详情面板宽 `380`，默认按标签分组并采用列表视图；同时记录窗口位置、最大化状态、卡片视图开关（`cardView`）、侧栏折叠的一级标签（`collapsedTags`）以及侧栏选中标签（`selectedTag`，取值为 `AllTags`、`Untagged` 或 `tag:<路径>`）。
 
 配置文件读取异常时，程序回退至默认配置，并尝试将原文件复制为同名加 `.broken` 后缀的副本。具体恢复步骤见[维护便携配置](../guide/repositories.md#维护便携配置)。
@@ -85,16 +85,16 @@
 - **递归模式（默认）**：从根路径起逐层遍历，根路径本身为仓库时一并收录；发现仓库后继续进入其内部查找子模块与嵌套仓库，并归属至最近的父仓库。
 - **非递归模式**：根路径本身为仓库时仅收录该仓库且不继续深入；否则仅检查直接子目录，收录其中的仓库。
 - **公共规则**：命中排除规则的目录整枝跳过；跳过 `.git` 目录与符号链接或联接点；隐藏与系统属性目录正常扫描。父仓库 `.gitmodules` 中声明的路径判定为 `Submodule`，其余内部仓库判定为 `Nested`，无父仓库的条目判定为 `Repository`。
-- **linked worktree 处理**：仅当主仓库存在 `.git/worktrees` 目录时调用 `git worktree list --porcelain`，将关联工作树挂载至主仓库下，遍历时遇到的关联工作树不重复列出；主仓库未被收录的关联工作树作为顶层条目显示。
+- **linked worktree 处理**：仅当主仓库存在 `.git/worktrees` 目录时调用 `git worktree list --porcelain`，将关联工作树挂载至主仓库下，遍历时遇到的关联工作树不重复列出，数量记入主仓库的 `RepoEntry.WorktreeCount`（不含已移除的）。随后按 `IsShown` 过滤：主仓库未开启 `showWorktrees` 时不列出，直接添加的工作树除外。主仓库未被收录的关联工作树作为顶层条目显示；主仓库已从列表移除且未开启 `showWorktrees` 时不显示。
 
 #### 直接添加与列表重建
 
 直接添加的仓库（`repositories`）与已移除清单（`hiddenRepos`）遵循以下规则：
 
-- 直接添加的路径必须指向有效仓库根目录，否则记录错误 `Repository not found: <路径>`。该清单不受排除规则影响，不搜索嵌套仓库；开启 `submodules` 时按 `.gitmodules` 逐层加入已检出的子模块，linked worktree 正常挂载。
+- 直接添加的路径必须指向有效仓库根目录，否则记录错误 `Repository not found: <路径>`。该清单不受排除规则影响，不搜索嵌套仓库；开启 `submodules` 时按 `.gitmodules` 逐层加入已检出的子模块，linked worktree 按 `showWorktrees` 决定是否列出。
 - 同时被扫描根发现的仓库仍归属对应扫描根，并可使用其默认标签；仅通过直接添加收录的条目 `RootPath` 为空，`RepoEntry.Added` 标记其来源。
 - 路径等于或位于 `hiddenRepos` 之下的扫描结果（含对应路径的 worktree）均被过滤，直接添加清单中的仓库不受此过滤影响。
-- 界面增删仓库时调用 `RebuildAsync(config, current)`，直接基于当前已扫描条目重新应用 `repositories` 与 `hiddenRepos`、重建父子层级并挂载 worktree，无需重新遍历磁盘，结果与完整扫描一致。
+- 界面增删仓库或切换 worktree 显示时调用 `RebuildAsync(config, current)`，直接基于当前已扫描条目重新应用 `repositories`、`hiddenRepos` 与 `showWorktrees`、重建父子层级并挂载 worktree，无需重新遍历磁盘，结果与完整扫描一致。
 
 #### 排除规则语法
 

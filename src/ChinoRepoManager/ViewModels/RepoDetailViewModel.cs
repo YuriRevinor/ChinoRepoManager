@@ -37,6 +37,7 @@ public sealed partial class RepoDetailViewModel : ObservableObject
         ];
         _selectedScope = ScopeOptions.First(o => o.Value == settings?.PushScope);
         _skipPushCheck = settings?.SkipPushCheck == true;
+        _showWorktrees = settings?.ShowWorktrees == true;
         // Open when this repository has its own values, unless the user already chose.
         _isRepoSettingsExpanded = owner.RepoSettingsExpanded ??
             (settings is not null && (!string.IsNullOrWhiteSpace(settings.PushRemote) || settings.PushScope is not null || settings.SkipPushCheck));
@@ -60,6 +61,17 @@ public sealed partial class RepoDetailViewModel : ObservableObject
     public string? KindLabel => Item.KindLabel;
     public bool HasKind => KindLabel is not null;
     public bool IsWorktree => Item.Entry.Kind == RepoKind.Worktree;
+
+    /// <summary>The switch is there only when it has something to show or is on.</summary>
+    public bool HasWorktreeSwitch => !IsWorktree && (Item.Entry.WorktreeCount > 0 || ShowWorktrees);
+    public string ShowWorktreesLabel => Loc.F("ShowWorktrees", Item.Entry.WorktreeCount);
+
+    [ObservableProperty] private bool _showWorktrees;
+
+    partial void OnShowWorktreesChanged(bool value)
+    {
+        if (_ready) _ = Owner.SetShowWorktreesAsync(Item, value);
+    }
 
     public string? Error => Status?.Error;
     public bool HasError => Error is not null;

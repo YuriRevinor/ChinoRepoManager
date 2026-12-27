@@ -91,6 +91,7 @@ public sealed class IntegrationTests : IDisposable
 
         // ---------------- discovery, recursive
         var config = new AppConfig { Roots = [new ScanRoot { Path = work, Recursive = true, MaxDepth = 6 }] };
+        config.GetOrAddRepo(app).ShowWorktrees = true;
         config.Normalize();
         var discovery = await new RepoDiscovery(_git).DiscoverAsync(config, CancellationToken.None);
         var byPath = discovery.Repos.ToDictionary(r => r.Path, StringComparer.OrdinalIgnoreCase);
@@ -463,6 +464,7 @@ public sealed class IntegrationTests : IDisposable
             Roots = [new ScanRoot { Path = work, Recursive = true }],
             Repositories = [new AddedRepo { Path = lone }, new AddedRepo { Path = excluded }],
         };
+        config.GetOrAddRepo(lone).ShowWorktrees = true;
         config.Normalize();
         var discovery = new RepoDiscovery(_git);
 
@@ -510,5 +512,73 @@ public sealed class IntegrationTests : IDisposable
         config.Repositories.Add(new AddedRepo { Path = Path.Combine(_tmp, "gone") });
         var missing = await discovery.RebuildAsync(config, rescan.Repos, CancellationToken.None);
         Assert.Contains(missing.Problems, p => p.StartsWith("Repository not found: ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Worktrees_are_listed_only_where_turned_on()
+    {
+        var work = Path.Combine(_tmp, "work");
+        var a = await NewRepo(Path.Combine(work, "a"));
+        var b = await NewRepo(Path.Combine(work, "b"));
+        var aWt = Path.Combine(work, "a-wt");                          // the walker finds this one as well
+        var aInside = Path.Combine(a, ".worktrees", "inside");
+        var bWt = Path.Combine(_tmp, "elsewhere", "b-wt");
+        await Git(a, "worktree", "add", aWt, "-b", "wt1");
+        await Git(a, "worktree", "add", aInside, "-b", "wt2");
+        await Git(b, "worktree", "add", bWt, "-b", "wt");
+
+        var config = new AppConfig { Roots = [new ScanRoot { Path = work, Recursive = true }] };
+        var discovery = new RepoDiscovery(_git);
+        void AssertPaths(DiscoveryResult result, params string[] expected) => Assert.Equal(
+            expected.Order(StringComparer.OrdinalIgnoreCase),
+            result.Repos.Select(r => r.Path).Order(StringComparer.OrdinalIgnoreCase));
+
+        // ---------------- off by default, whatever the root's setting; the count is still known
+        var off = await discovery.DiscoverAsync(config, CancellationToken.None);
+        AssertPaths(off, a, b);
+        Assert.Equal(2, off.Repos.Single(r => r.Path == a).WorktreeCount);
+        config.Roots[0].Recursive = false;
+        AssertPaths(await discovery.DiscoverAsync(config, CancellationToken.None), a, b);
+        config.Roots[0].Recursive = true;
+
+        // ---------------- on for one repository: the rebuild agrees with a full scan
+        config.GetOrAddRepo(a).ShowWorktrees = true;
+        var on = await discovery.RebuildAsync(config, off.Repos, CancellationToken.None);
+        AssertPaths(on, a, aWt, aInside, b);
+        Assert.Equal(a, on.Repos.Single(r => r.Path == aWt).ParentPath);
+        AssertPaths(await discovery.DiscoverAsync(config, CancellationToken.None), a, aWt, aInside, b);
+
+        // ---------------- one removed from the list stays away and is not counted
+        config.HiddenRepos = [aWt];
+        var one = await discovery.RebuildAsync(config, on.Repos, CancellationToken.None);
+        AssertPaths(one, a, aInside, b);
+        Assert.Equal(1, one.Repos.Single(r => r.Path == a).WorktreeCount);
+        config.HiddenRepos = [];
+
+        // ---------------- off again; a worktree added by itself is still shown
+        config.GetOrAddRepo(a).ShowWorktrees = false;
+        config.Repositories = [new AddedRepo { Path = bWt }];
+        AssertPaths(await discovery.RebuildAsync(config, on.Repos, CancellationToken.None), a, b, bWt);
+        config.Repositories = [];
+
+        // ---------------- main repository removed: its worktrees do not turn up on their own
+        config.HiddenRepos = [a];
+        AssertPaths(await discovery.DiscoverAsync(config, CancellationToken.None), b);
+
+        // ---------------- main repository merely outside the roots: shown on its own
+        config.HiddenRepos = [];
+        config.Roots = [new ScanRoot { Path = Path.Combine(_tmp, "elsewhere"), Recursive = true }];
+        AssertPaths(await discovery.DiscoverAsync(config, CancellationToken.None), bWt);
+    }
+
+    [Fact]
+    public void Show_worktrees_is_saved_per_repository()
+    {
+        var config = new AppConfig();
+        Assert.True(config.GetOrAddRepo(@"D:\Sample\app").IsEmpty);
+        config.GetOrAddRepo(@"D:\Sample\app").ShowWorktrees = true;
+        Assert.False(config.FindRepo(@"D:\Sample\app")!.IsEmpty);
+        var read = ConfigStore.Deserialize(ConfigStore.Serialize(config))!;
+        Assert.True(read.Repos[@"D:\Sample\app"].ShowWorktrees);
     }
 }

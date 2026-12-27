@@ -21,7 +21,8 @@ public sealed class DiscoveryResult
 /// <item>Non-recursive root: the folder itself if it is a repository, otherwise its direct
 /// sub-folders that are repositories. Nothing inside a repository is scanned.</item>
 /// <item>Linked worktrees always come from <c>git worktree list</c> of their main repository,
-/// whatever the root's setting, and are never listed twice.</item>
+/// whatever the root's setting, and are never listed twice. They are left out unless the main
+/// repository's <see cref="RepoSettings.ShowWorktrees"/> is on.</item>
 /// </list>
 /// </summary>
 public sealed class RepoDiscovery(GitRunner git)
@@ -117,10 +118,31 @@ public sealed class RepoDiscovery(GitRunner git)
         await AddWorktreesAsync(entries, found, config.EffectiveParallelism, ct).ConfigureAwait(false);
         foreach (var e in entries.Values.Where(e => e.Kind == RepoKind.Worktree && IsHidden(e.Path) && !added.Contains(e.Path)).ToList())
             entries.Remove(e.Path);
-        foreach (var e in entries.Values) e.Added = added.Contains(e.Path);
+        foreach (var e in entries.Values)
+        {
+            e.Added = added.Contains(e.Path);
+            if (e.Kind == RepoKind.Worktree && e.ParentPath is { } main) entries[main].WorktreeCount++;
+        }
+        // Filtered last: git's list tells which of the folders the walker found belong to a listed repository.
+        foreach (var e in entries.Values.Where(e => !IsShown(config, e) || IsLeftBehind(e)).ToList())
+            entries.Remove(e.Path);
+
+        // A worktree on its own only because its main repository was removed from the list goes with it.
+        bool IsLeftBehind(RepoEntry e) =>
+            e is { Kind: RepoKind.Worktree, ParentPath: null, Added: false } &&
+            GitDirInfo.Resolve(e.Path)?.MainWorkTree is { } main &&
+            IsHidden(main) && config.FindRepo(main)?.ShowWorktrees != true;
 
         return entries.Values.OrderBy(e => e.Path, StringComparer.OrdinalIgnoreCase).ToList();
     }
+
+    /// <summary>
+    /// False for a worktree whose main repository does not show its worktrees. One added by itself, or
+    /// whose main repository is not listed, is always shown.
+    /// </summary>
+    public static bool IsShown(AppConfig config, RepoEntry entry) =>
+        entry.Kind != RepoKind.Worktree || entry.Added || entry.ParentPath is null ||
+        config.FindRepo(entry.ParentPath)?.ShowWorktrees == true;
 
     /// <summary>Checked-out submodules of an added repository, level by level.</summary>
     private static void AddSubmodules(

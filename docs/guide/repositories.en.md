@@ -8,7 +8,13 @@ This guide explains how to choose which repositories to inspect, interpret branc
 
 In **Settings → Scan folders**, add directories and configure their default tags and recursion depth. Recursive scanning starts from the root folder and searches down 6 levels by default; set depth to 0 for unlimited depth. Discovery continues inside repositories to find submodules and nested repositories.
 
-When recursion is off, a root that is itself a repository displays only that repository; otherwise only its immediate subdirectories are checked. In both modes, linked worktrees are listed under their main repository.
+When recursion is off, a root that is itself a repository displays only that repository; otherwise only its immediate subdirectories are checked. In both modes, linked worktrees are not shown by default.
+
+### Show linked worktrees
+
+Select a repository that has worktrees and turn on **Show worktrees** in the details panel to list them under it. The number in parentheses is how many there are. The switch is saved per repository; while it is off, uncommitted changes in the worktrees are not checked. Press F5 to update the number after creating a worktree.
+
+Worktrees you added directly, and those whose main repository is outside the scan scope, are always shown. If the main repository was removed from the list, the latter are hidden with it.
 
 In **Settings → Excludes**, enter one glob pattern per line. Matching is case-insensitive and skips matching directories along with their subtrees. `*` does not cross directory separators, `**` matches across directories, and lines starting with `#` are comments.
 
@@ -48,7 +54,7 @@ Selecting a top-level tag also displays repositories assigned to its second-leve
 
 A repository without its own tag uses its parent repository's tag, or the scan folder's default tag if there is none. Changing a parent's tag therefore also changes its nested repositories, submodules, and linked worktrees. Give one a different tag and it stops following; once its tag equals the parent's, its own setting is removed and it follows again.
 
-Nested repositories appear under their parent by default. One whose tag differs is listed separately, with its own filtering and grouping. Submodules and linked worktrees are always listed under their repository.
+Nested repositories appear under their parent by default. One whose tag differs is listed separately, with its own filtering and grouping. Submodules and the worktrees being shown are always listed under their repository.
 
 ## Interpret remote updates
 

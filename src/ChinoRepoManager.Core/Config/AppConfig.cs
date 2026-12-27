@@ -331,6 +331,9 @@ public sealed class RepoSettings
     /// <summary>Local branches left out of the push checks (not reported as unpushed or behind).</summary>
     public List<string> IgnoredBranches { get; set; } = [];
 
+    /// <summary>List the repository's linked worktrees below it.</summary>
+    public bool ShowWorktrees { get; set; }
+
     /// <summary>Name shown in ChinoRepoManager only; null = the folder name.</summary>
     public string? DisplayName { get; set; }
 
@@ -338,7 +341,7 @@ public sealed class RepoSettings
     public bool IsEmpty =>
         Tags.Count == 0 && PushScope is null && string.IsNullOrEmpty(PushRemote) &&
         BranchTargets.Count == 0 && !SkipPushCheck && DisplayName is null &&
-        IgnoredBranches.Count == 0;
+        IgnoredBranches.Count == 0 && !ShowWorktrees;
 }
 
 public sealed class UiState
